@@ -132,7 +132,7 @@ export const OnboardingView: React.FC<Props> = ({ onStartDemo, onGoogleLogin }) 
                   </button>
 
                   <p className="text-xs text-center text-slate-500 dark:text-slate-400">
-                    Sample data can be cleared anytime in Settings. Personal religious goals stay private and separate from XP rankings.
+                    Sample data can be cleared anytime in Settings. Personal religious goals stay private and separate from Points rankings.
                   </p>
                 </div>
               ) : (

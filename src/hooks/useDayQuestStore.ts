@@ -805,7 +805,7 @@ export function useDayQuestStore() {
             { completedTasksCount: nextCount }
           );
           if (delta > 0) {
-            window.setTimeout(() => showToast(`+${delta} XP earned`, task.title), 20);
+            window.setTimeout(() => showToast(`+${delta} Points earned`, task.title), 20);
           } else {
             window.setTimeout(() => showToast('Task completed', task.title), 20);
           }
@@ -856,7 +856,7 @@ export function useDayQuestStore() {
             `task_prog_${task.id}_${clamped}`,
             reachedEnd ? { completedTasksCount: prev.profile.completedTasksCount + 1 } : undefined
           );
-          window.setTimeout(() => showToast(`+${delta} XP earned`, `${clamped}/${task.targetAmount} ${task.unit || ''}`), 20);
+          window.setTimeout(() => showToast(`+${delta} Points earned`, `${clamped}/${task.targetAmount} ${task.unit || ''}`), 20);
         }
         return nextState;
       });
@@ -980,10 +980,31 @@ export function useDayQuestStore() {
             'goal',
             `goal_${goal.id}`
           );
-          window.setTimeout(() => showToast(`Goal completed! +${goal.xpReward} XP`, goal.title), 20);
+          window.setTimeout(() => showToast(`Goal completed! +${goal.xpReward} Points`, goal.title), 20);
         }
         return nextState;
       });
+    },
+    [showToast]
+  );
+
+  const updateGoal = useCallback(
+    (goalId: string, changes: Partial<Omit<Goal, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>) => {
+      setState((prev) => ({
+        ...prev,
+        goals: prev.goals.map((goal) =>
+          goal.id === goalId
+            ? {
+                ...goal,
+                ...changes,
+                targetAmount: Math.max(1, Number(changes.targetAmount ?? goal.targetAmount) || 1),
+                currentAmount: Math.max(0, Math.min(Number(changes.targetAmount ?? goal.targetAmount) || 1, Number(changes.currentAmount ?? goal.currentAmount) || 0)),
+                updatedAt: new Date().toISOString(),
+              }
+            : goal
+        ),
+      }));
+      showToast('Goal updated');
     },
     [showToast]
   );
@@ -1015,7 +1036,7 @@ export function useDayQuestStore() {
             'milestone',
             `ms_${milestoneId}`
           );
-          window.setTimeout(() => showToast(`+${ms.xpReward} XP`, ms.title), 20);
+          window.setTimeout(() => showToast(`+${ms.xpReward} Points`, ms.title), 20);
         }
         return nextState;
       });
@@ -1073,7 +1094,7 @@ export function useDayQuestStore() {
             'habit',
             `habit_${habit.id}_${today}`
           );
-          window.setTimeout(() => showToast(`+${habit.xpReward} XP`, habit.title), 20);
+          window.setTimeout(() => showToast(`+${habit.xpReward} Points`, habit.title), 20);
         }
         return nextState;
       });
@@ -1351,7 +1372,7 @@ export function useDayQuestStore() {
                 memberName: prev.profile.displayName,
                 avatarId: prev.profile.avatarId,
                 avatarColor: prev.profile.avatarColor,
-                message: `Finished "${item.title}" (+${item.xpValue} XP)`,
+                message: `Finished "${item.title}" (+${item.xpValue} Points)`,
                 createdAt: new Date().toISOString(),
               },
               ...prev.family.activity,
@@ -1370,7 +1391,7 @@ export function useDayQuestStore() {
             'task',
             `shared_${item.id}`
           );
-          window.setTimeout(() => showToast(`+${item.xpValue} XP`, item.title), 20);
+          window.setTimeout(() => showToast(`+${item.xpValue} Points`, item.title), 20);
         }
         return nextState;
       });
@@ -1566,6 +1587,7 @@ export function useDayQuestStore() {
     addCategory,
     addGoal,
     updateGoalProgress,
+    updateGoal,
     toggleMilestone,
     deleteGoal,
     addHabit,

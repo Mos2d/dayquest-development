@@ -347,7 +347,7 @@ export const FocusModal: React.FC<Props> = ({
                 <li key={s.id} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
                   <span className="truncate">{s.taskTitle || 'Focus session'}</span>
                   <span className="font-mono tabular-nums shrink-0 text-slate-500">
-                    {s.focusMinutes}m · +{s.xpEarned} XP
+                    {s.focusMinutes}m · +{s.xpEarned} Points
                   </span>
                 </li>
               ))}

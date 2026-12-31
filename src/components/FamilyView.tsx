@@ -167,7 +167,7 @@ export const FamilyView: React.FC<Props> = ({
       mode: cMode,
       type: cType,
       targetAmount: target,
-      unit: cType === 'focus_minutes' ? 'minutes' : cType === 'task_count' ? 'tasks' : 'XP',
+      unit: cType === 'focus_minutes' ? 'minutes' : cType === 'task_count' ? 'tasks' : 'Points',
       startDate: getTodayIso(),
       deadline: cDeadline,
       rulesFrozen: true,
@@ -391,7 +391,7 @@ export const FamilyView: React.FC<Props> = ({
                           {item.title}
                         </p>
                         <p className="text-xs text-slate-500 capitalize">
-                          {item.listType}{assignee ? ` · ${assignee.displayName}` : ''} · {item.xpValue} XP
+                          {item.listType}{assignee ? ` · ${assignee.displayName}` : ''} · {item.xpValue} Points
                         </p>
                       </div>
                     </button>
@@ -478,7 +478,7 @@ export const FamilyView: React.FC<Props> = ({
                     </div>
                   </div>
                   <span className="font-mono text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                    {score.toLocaleString()} XP
+                    {score.toLocaleString()} Points
                   </span>
                 </div>
               );
@@ -507,7 +507,7 @@ export const FamilyView: React.FC<Props> = ({
 
           <div className="space-y-4 text-sm">
             <label className="flex items-center justify-between gap-4 cursor-pointer">
-              <span>Allow partial-completion XP awards</span>
+              <span>Allow partial-completion Points awards</span>
               <input
                 type="checkbox"
                 checked={family.rules.allowPartialXp}
@@ -516,7 +516,7 @@ export const FamilyView: React.FC<Props> = ({
               />
             </label>
             <label className="flex items-center justify-between gap-4 cursor-pointer">
-              <span>Allow focus session XP alongside task XP</span>
+              <span>Allow focus session Points alongside task Points</span>
               <input
                 type="checkbox"
                 checked={family.rules.allowFocusXpWithTask}
@@ -534,7 +534,7 @@ export const FamilyView: React.FC<Props> = ({
               />
             </label>
             <label className="flex items-center justify-between gap-4">
-              <span>Daily XP limit (0 = unlimited)</span>
+              <span>Daily Points limit (0 = unlimited)</span>
               <input
                 type="number"
                 min={0}
@@ -567,7 +567,7 @@ export const FamilyView: React.FC<Props> = ({
                   <option value="individual">Individual race</option>
                 </select>
                 <select value={cType} onChange={(e) => setCType(e.target.value as FamilyChallenge['type'])} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
-                  <option value="xp_race">XP race</option>
+                  <option value="xp_race">Points race</option>
                   <option value="task_count">Task count</option>
                   <option value="focus_minutes">Focus minutes</option>
                 </select>

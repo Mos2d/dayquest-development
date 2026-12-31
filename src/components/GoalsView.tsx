@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Minus, Pause, Play, Plus, Trash2, X } from 'lucide-react';
+import { Check, Edit3, Minus, Pause, Play, Plus, Trash2, X } from 'lucide-react';
 import { calculateHabitStreak } from '../lib/logic';
 import { addDaysIso, getTodayIso } from '../data/seedData';
 import type { Category, Goal, GoalHorizon, Habit } from '../types/dayquest';
@@ -10,6 +10,7 @@ interface Props {
   categories: Category[];
   onAddGoal: (goal: Omit<Goal, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => void;
   onUpdateGoalProgress: (goalId: string, nextAmount: number) => void;
+  onUpdateGoal: (goalId: string, changes: Partial<Omit<Goal, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>) => void;
   onToggleMilestone: (goalId: string, milestoneId: string) => void;
   onDeleteGoal: (goalId: string) => void;
   onAddHabit: (habit: Omit<Habit, 'id' | 'ownerId' | 'todayProgress' | 'completionDates' | 'penalizedDates' | 'createdAt'>) => void;
@@ -24,6 +25,7 @@ export const GoalsView: React.FC<Props> = ({
   categories,
   onAddGoal,
   onUpdateGoalProgress,
+  onUpdateGoal,
   onToggleMilestone,
   onDeleteGoal,
   onAddHabit,
@@ -34,6 +36,7 @@ export const GoalsView: React.FC<Props> = ({
   const [subTab, setSubTab] = useState<'goals' | 'habits'>('goals');
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showHabitModal, setShowHabitModal] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
 
   // Goal form
   const [gTitle, setGTitle] = useState('');
@@ -60,27 +63,43 @@ export const GoalsView: React.FC<Props> = ({
   const today = getTodayIso();
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
+  const openGoalEditor = (goal?: Goal) => {
+    setEditingGoal(goal ?? null);
+    setGTitle(goal?.title ?? '');
+    setGDesc(goal?.description ?? '');
+    setGCat(goal?.categoryId ?? 'personal');
+    setGHorizon(goal?.horizon ?? 'monthly');
+    setGTarget(goal?.targetAmount ?? 1);
+    setGUnit(goal?.unit ?? '');
+    setGDeadline(goal?.deadline ?? '');
+    setGReligious(Boolean(goal?.isPrivateReligious));
+    setGXp(goal?.xpReward ?? 0);
+    setShowGoalModal(true);
+  };
+
   const handleGoalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!gTitle.trim()) return;
-    onAddGoal({
+    const editableFields = {
       title: gTitle.trim().slice(0, 140),
       description: gDesc.trim().slice(0, 1000),
       categoryId: gCat,
       horizon: gHorizon,
-      startDate: today,
       deadline: gDeadline,
       targetAmount: Math.max(1, Number(gTarget) || 1),
-      currentAmount: 0,
       unit: gUnit.trim().slice(0, 30) || 'units',
-      milestones: [],
       isPrivateReligious: gReligious,
       xpReward: gReligious ? 0 : Math.max(0, Number(gXp) || 0),
-      status: 'active',
-    });
+    } as const;
+    if (editingGoal) {
+      onUpdateGoal(editingGoal.id, editableFields);
+    } else {
+      onAddGoal({ ...editableFields, startDate: today, currentAmount: 0, milestones: [], status: 'active' });
+    }
     setGTitle('');
     setGDesc('');
     setShowGoalModal(false);
+    setEditingGoal(null);
   };
 
   const handleHabitSubmit = (e: React.FormEvent) => {
@@ -196,12 +215,13 @@ export const GoalsView: React.FC<Props> = ({
                     </div>
                     <button
                       type="button"
-                      aria-label={`Delete goal "${goal.title}"`}
-                      onClick={() => onDeleteGoal(goal.id)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
+                      aria-label={`Edit goal "${goal.title}"`}
+                      onClick={() => openGoalEditor(goal)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-teal-50 hover:text-teal-700 dark:hover:bg-teal-900/20"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Edit3 className="h-4 w-4" />
                     </button>
+                    <button type="button" aria-label={`Delete goal "${goal.title}"`} onClick={() => onDeleteGoal(goal.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"><Trash2 className="h-4 w-4" /></button>
                   </div>
 
                   {/* Progress */}
@@ -220,9 +240,9 @@ export const GoalsView: React.FC<Props> = ({
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-xs text-slate-500">
                         {goal.isPrivateReligious
-                          ? 'Self-paced · no XP'
+                          ? 'Self-paced · no Points'
                           : goal.xpReward > 0
-                            ? `${goal.xpReward} XP reward`
+                            ? `${goal.xpReward} Points reward`
                             : 'Personal milestone'}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -273,7 +293,7 @@ export const GoalsView: React.FC<Props> = ({
                           </span>
                           {!goal.isPrivateReligious && ms.xpReward > 0 && (
                             <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400 shrink-0">
-                              {ms.xpReward} XP
+                              {ms.xpReward} Points
                             </span>
                           )}
                         </button>
@@ -325,7 +345,7 @@ export const GoalsView: React.FC<Props> = ({
                       </h2>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Grace period: {h.graceDays}d · {h.required ? 'Required' : 'Optional'}
-                        {h.missedPenaltyXp > 0 ? ` · Missed penalty: -${h.missedPenaltyXp} XP` : ''}
+                        {h.missedPenaltyXp > 0 ? ` · Missed penalty: -${h.missedPenaltyXp} Points` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -389,7 +409,7 @@ export const GoalsView: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div role="dialog" aria-modal="true" aria-label="New goal" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg font-semibold">New personal goal</h2>
+              <h2 className="font-display text-lg font-semibold">{editingGoal ? 'Edit personal goal' : 'New personal goal'}</h2>
               <button type="button" aria-label="Close" onClick={() => setShowGoalModal(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
@@ -424,16 +444,16 @@ export const GoalsView: React.FC<Props> = ({
               <div className="grid grid-cols-3 gap-2">
                 <input type="number" min={1} value={gTarget} onChange={(e) => setGTarget(Number(e.target.value))} aria-label="Target amount" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
                 <input type="text" value={gUnit} onChange={(e) => setGUnit(e.target.value)} aria-label="Unit" placeholder="pages" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
-                <input type="number" min={0} disabled={gReligious} value={gXp} onChange={(e) => setGXp(Number(e.target.value))} aria-label="XP reward" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums disabled:opacity-50" />
+                <input type="number" min={0} disabled={gReligious} value={gXp} onChange={(e) => setGXp(Number(e.target.value))} aria-label="Points reward" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums disabled:opacity-50" />
               </div>
               <input type="date" value={gDeadline} onChange={(e) => setGDeadline(e.target.value)} aria-label="Deadline" className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
               <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <input type="checkbox" checked={gReligious} onChange={(e) => setGReligious(e.target.checked)} className="h-4 w-4 accent-teal-700" />
-                <span>Private devotional goal (no XP or rankings)</span>
+                <span>Only me goal (no Points or rankings)</span>
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowGoalModal(false)} className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-sm">Cancel</button>
-                <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">Save goal</button>
+                <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">{editingGoal ? 'Update goal' : 'Save goal'}</button>
               </div>
             </form>
           </div>
@@ -470,7 +490,7 @@ export const GoalsView: React.FC<Props> = ({
               <p className="text-[11px] text-slate-500">Fields above: Daily target · Unit · Grace days before streak breaks</p>
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs text-slate-600 dark:text-slate-400">
-                  XP reward
+                  Points reward
                   <input type="number" min={0} disabled={hReligious} value={hXp} onChange={(e) => setHXp(Number(e.target.value))} className="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums disabled:opacity-50" />
                 </label>
                 <label className="text-xs text-slate-600 dark:text-slate-400">
@@ -484,7 +504,7 @@ export const GoalsView: React.FC<Props> = ({
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <input type="checkbox" checked={hReligious} onChange={(e) => setHReligious(e.target.checked)} className="h-4 w-4 accent-teal-700" />
-                <span>Private devotional habit (no XP or penalties)</span>
+                <span>Only me habit (no Points or penalties)</span>
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowHabitModal(false)} className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-sm">Cancel</button>

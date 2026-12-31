@@ -33,7 +33,7 @@ export const TaskModal: React.FC<Props> = ({
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState(30);
-  const [xpValue, setXpValue] = useState(25);
+  const [xpValue, setXpValue] = useState(30);
   const [xpTouched, setXpTouched] = useState(false);
   const [notes, setNotes] = useState('');
   const [isInbox, setIsInbox] = useState(false);
@@ -86,7 +86,7 @@ export const TaskModal: React.FC<Props> = ({
       setStartTime('');
       setEndTime('');
       setEstimatedMinutes(30);
-      setXpValue(25);
+      setXpValue(30);
       setXpTouched(false);
       setNotes('');
       setIsInbox(false);
@@ -107,7 +107,7 @@ export const TaskModal: React.FC<Props> = ({
     setError('');
   }, [defaultDate, editingTask, open]);
 
-  // Auto-suggest XP from rules unless manually customized
+  // Default scoring is time-based: one Point per estimated minute.
   const suggestion = suggestTaskXp({
     estimatedMinutes,
     priority,
@@ -118,7 +118,7 @@ export const TaskModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!xpTouched && open && !editingTask) {
-      setXpValue(suggestion.xp);
+      setXpValue(isPrivateReligious ? 0 : Math.max(0, Math.round(estimatedMinutes || 0)));
     }
   }, [suggestion.xp, xpTouched, open, editingTask]);
 
@@ -283,7 +283,7 @@ export const TaskModal: React.FC<Props> = ({
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="task-xp" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                XP value
+                Points
               </label>
               <input
                 id="task-xp"
@@ -321,7 +321,7 @@ export const TaskModal: React.FC<Props> = ({
                 }}
                 className="h-4 w-4 rounded accent-teal-700"
               />
-              <span>Private devotional (no XP)</span>
+              <span>Only me (no Points)</span>
             </label>
           </div>
 

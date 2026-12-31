@@ -19,7 +19,7 @@ const SHORTCUTS = [
   { id: 'whats_next', label: 'What should I do next?', prompt: 'Based on priority and time, suggest what I should tackle next.' },
   { id: 'breakdown', label: 'Break down a task', prompt: 'Break down studying for an upcoming exam into manageable 30-45 minute blocks.' },
   { id: 'reschedule', label: 'Reschedule unfinished', prompt: 'Suggest calm rescheduled times for my unfinished tasks.' },
-  { id: 'suggest_xp', label: 'Suggest XP values', prompt: 'Suggest fair XP values for my active tasks using the 0-100 effort scale.' },
+  { id: 'suggest_xp', label: 'Suggest Points', prompt: 'Suggest fair Points values for my active tasks using the 0-100 effort scale.' },
 ];
 
 export const AiAssistantModal: React.FC<Props> = ({
@@ -271,7 +271,7 @@ export const AiAssistantModal: React.FC<Props> = ({
                         <p className="text-xs text-slate-500 tabular-nums mt-0.5">
                           {t.dueDate}
                           {t.startTime ? ` · ${formatTimeDisplay(t.startTime)}${t.endTime ? `–${formatTimeDisplay(t.endTime)}` : ''}` : ''}
-                          {` · ~${t.estimatedMinutes}m · ${t.xpValue} XP`}
+                          {` · ~${t.estimatedMinutes}m · ${t.xpValue} Points`}
                         </p>
                       </div>
                     </button>

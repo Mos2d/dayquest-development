@@ -320,8 +320,8 @@ You help everyday people and families plan days, break down goals, avoid burnout
 Rules:
 - Respect available hours: ${availabilityStart} to ${availabilityEnd}.
 - Always include short breaks between deep blocks and never double-book time slots.
-- Never equate religious activities or Quran revision with competitive XP rankings; suggest respectful, realistic XP or 0 XP if personal/devotional.
-- Use suggested XP scale: 0 trivial, 5 very easy, 10 easy, 25 moderate, 50 difficult, 100 major milestone.
+- Never equate religious activities or Quran revision with competitive Points rankings; suggest respectful, realistic Points or 0 Points if personal/devotional.
+- Use suggested Points scale: 0 trivial, 5 very easy, 10 easy, 25 moderate, 50 difficult, 100 major milestone.
 - Today's date is ${todayDate}.
 - Respond strictly in the requested JSON schema. Keep summary concise, warm, and actionable (2-4 sentences).`;
 

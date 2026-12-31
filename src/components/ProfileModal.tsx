@@ -102,7 +102,7 @@ export const ProfileModal: React.FC<Props> = ({
                 {profile.displayName}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                Level {levelInfo.level} · {profile.totalXp.toLocaleString()} XP · {profile.selectedTitle}
+                Level {levelInfo.level} · {profile.totalXp.toLocaleString()} Points · {profile.selectedTitle}
               </p>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const ProfileModal: React.FC<Props> = ({
           {([
             ['profile', 'Profile'],
             ['badges', `Badges (${profile.unlockedBadgeIds.length})`],
-            ['xp', 'XP Ledger'],
+              ['xp', 'Points history'],
             ['settings', 'Settings'],
           ] as const).map(([key, label]) => (
             <button
@@ -143,7 +143,7 @@ export const ProfileModal: React.FC<Props> = ({
             <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2">
               <div className="flex items-center justify-between text-xs tabular-nums">
                 <span className="font-medium text-slate-700 dark:text-slate-300">Level {levelInfo.level} progress</span>
-                <span className="font-mono text-slate-500">{levelInfo.xpIntoLevel} / {levelInfo.xpForNextLevel} XP</span>
+                <span className="font-mono text-slate-500">{levelInfo.xpIntoLevel} / {levelInfo.xpForNextLevel} Points</span>
               </div>
               <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                 <div className="h-full rounded-full bg-teal-600" style={{ width: `${levelInfo.progressPercent}%` }} />
@@ -278,7 +278,7 @@ export const ProfileModal: React.FC<Props> = ({
         {tab === 'xp' && (
           <div className="space-y-2">
             {xpTransactions.length === 0 ? (
-              <p className="text-sm text-slate-500 py-8 text-center">No XP entries recorded yet.</p>
+              <p className="text-sm text-slate-500 py-8 text-center">No Points entries recorded yet.</p>
             ) : (
               xpTransactions.slice(0, 40).map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-slate-800 px-3.5 py-2.5 text-xs">
@@ -289,7 +289,7 @@ export const ProfileModal: React.FC<Props> = ({
                     </p>
                   </div>
                   <span className={`font-mono font-semibold tabular-nums shrink-0 ${tx.amount >= 0 ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600'}`}>
-                    {tx.amount >= 0 ? `+${tx.amount}` : tx.amount} XP
+                    {tx.amount >= 0 ? `+${tx.amount}` : tx.amount} Points
                   </span>
                 </div>
               ))

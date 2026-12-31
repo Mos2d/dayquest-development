@@ -163,7 +163,7 @@ export const TodayView: React.FC<Props> = ({
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span aria-hidden="true">·</span>
                   <span className="tabular-nums text-amber-700 dark:text-amber-400 font-medium">
-                    {task.xpValue} XP
+                    {task.xpValue} Points
                   </span>
                 </span>
               )}
@@ -247,7 +247,7 @@ export const TodayView: React.FC<Props> = ({
               {greeting}, {profile.displayName}
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-              {completedToday.length} of {todayTasks.length} completed today · Level {levelInfo.level} · {xpEarnedToday} XP earned
+              {completedToday.length} of {todayTasks.length} completed today · Level {levelInfo.level} · {xpEarnedToday} Points earned
             </p>
           </div>
 
@@ -333,7 +333,7 @@ export const TodayView: React.FC<Props> = ({
                   onClick={() => onOpenAi('plan_day')}
                   className="text-teal-700 dark:text-teal-400 font-medium hover:underline whitespace-nowrap"
                 >
-                  Auto-schedule
+                  Schedule for me
                 </button>
               </div>
             ) : (
@@ -373,7 +373,7 @@ export const TodayView: React.FC<Props> = ({
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                           {cat?.name || 'General'}
                           {task.isTopThree ? ' · Priority' : ''}
-                          {task.xpValue > 0 && !task.isPrivateReligious ? ` · ${task.xpValue} XP` : ''}
+                          {task.xpValue > 0 && !task.isPrivateReligious ? ` · ${task.xpValue} Points` : ''}
                           {task.isPrivateReligious ? ' · Private' : ''}
                         </p>
                       </button>
@@ -409,7 +409,7 @@ export const TodayView: React.FC<Props> = ({
           {unscheduledToday.length > 0 && (
             <section aria-labelledby="unscheduled-heading" className="space-y-3">
               <h2 id="unscheduled-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Also today
+                Anytime today
               </h2>
               <div className="space-y-2.5">{unscheduledToday.map((t) => renderTaskRow(t, true))}</div>
             </section>
@@ -570,7 +570,7 @@ export const TodayView: React.FC<Props> = ({
                 <p className="font-mono text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                   {xpEarnedToday}
                 </p>
-                <p className="text-xs text-amber-700/80 dark:text-amber-300/80">XP earned</p>
+                <p className="text-xs text-amber-700/80 dark:text-amber-300/80">Points earned</p>
               </div>
             </div>
 

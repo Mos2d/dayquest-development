@@ -193,7 +193,7 @@ export const TasksView: React.FC<Props> = ({
               >
                 <option value="priority">Priority</option>
                 <option value="date">Due date</option>
-                <option value="xp">XP value</option>
+                <option value="xp">Points value</option>
               </select>
             </label>
           </div>
@@ -310,7 +310,7 @@ export const TasksView: React.FC<Props> = ({
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-medium tabular-nums text-amber-700 dark:text-amber-400">
-                            {task.xpValue} XP
+                            {task.xpValue} Points
                           </span>
                         </>
                       )}

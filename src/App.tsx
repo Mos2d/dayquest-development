@@ -164,7 +164,7 @@ export default function App() {
               {store.profile.displayName}
             </p>
             <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              Lvl {levelInfo.level} · {store.profile.totalXp} XP
+              Level {levelInfo.level} · {store.profile.totalXp} Points
             </p>
           </div>
         </button>
@@ -312,6 +312,7 @@ export default function App() {
               categories={store.categories}
               onAddGoal={store.addGoal}
               onUpdateGoalProgress={store.updateGoalProgress}
+              onUpdateGoal={store.updateGoal}
               onToggleMilestone={store.toggleMilestone}
               onDeleteGoal={store.deleteGoal}
               onAddHabit={store.addHabit}
