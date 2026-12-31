@@ -12,6 +12,7 @@ interface Props {
   categories: Category[];
   goals: Goal[];
   defaultDate?: string;
+  defaultVisibility?: 'private' | 'family';
   onSave: (data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>, editingId?: string) => void;
   onDelete?: (id: string) => void;
 }
@@ -23,6 +24,7 @@ export const TaskModal: React.FC<Props> = ({
   categories,
   goals,
   defaultDate,
+  defaultVisibility = 'private',
   onSave,
   onDelete,
 }) => {
@@ -93,7 +95,7 @@ export const TaskModal: React.FC<Props> = ({
       setIsTopThree(false);
       setIsPrivateReligious(false);
       setLocked(false);
-      setVisibility('private');
+      setVisibility(defaultVisibility);
       setRecurrence('none');
       setGoalId('');
       setHasTarget(false);
@@ -105,7 +107,7 @@ export const TaskModal: React.FC<Props> = ({
     }
     setNewSubtask('');
     setError('');
-  }, [defaultDate, editingTask, open]);
+  }, [defaultDate, defaultVisibility, editingTask, open]);
 
   // Default scoring is time-based: one Point per estimated minute.
   const suggestion = suggestTaskXp({
@@ -498,7 +500,7 @@ export const TaskModal: React.FC<Props> = ({
                     onChange={(e) => setVisibility(e.target.checked ? 'family' : 'private')}
                     className="h-4 w-4 rounded accent-teal-700"
                   />
-                  <span>Visible to family</span>
+                  <span>{visibility === 'family' ? 'Shared with family' : 'Only me'}</span>
                 </label>
               </div>
             </div>

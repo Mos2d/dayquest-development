@@ -372,6 +372,7 @@ export default function App() {
         categories={store.categories}
         goals={store.goals}
         defaultDate={defaultTaskDate}
+        defaultVisibility={store.profile.familyId ? 'family' : 'private'}
         onSave={handleSaveTask}
         onDelete={store.deleteTask}
       />
