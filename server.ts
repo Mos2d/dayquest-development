@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Request, Response } from 'express';
 import dotenv from 'dotenv';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
@@ -11,9 +12,111 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-// Trust reverse proxy headers for accurate rate-limit keying
+// Trust reverse proxy headers for accurate client IP detection
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 app.use(express.json({ limit: '64kb' }));
+
+// Load public Firebase projectId for server-side ID token verification (no secret needed)
+function loadFirebaseProjectId(): string {
+  if (process.env.FIREBASE_PROJECT_ID?.trim()) return process.env.FIREBASE_PROJECT_ID.trim();
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
+    return typeof parsed.projectId === 'string' ? parsed.projectId.trim() : '';
+  } catch {
+    return '';
+  }
+}
+const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+const GOOGLE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedCerts: { keys: Record<string, string>; expiresAt: number } = {
+  keys: {},
+  expiresAt: 0,
+};
+
+async function getGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (now < cachedCerts.expiresAt && Object.keys(cachedCerts.keys).length > 0) {
+    return cachedCerts.keys;
+  }
+  const resp = await fetch(GOOGLE_CERTS_URL);
+  if (!resp.ok) {
+    throw new Error('Could not fetch Google signing certificates.');
+  }
+  const keys = (await resp.json()) as Record<string, string>;
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheControl);
+  const maxAgeSec = maxAgeMatch ? Math.max(60, Math.min(86400, Number(maxAgeMatch[1]))) : 3600;
+  cachedCerts = { keys, expiresAt: now + maxAgeSec * 1000 };
+  return keys;
+}
+
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
+  try {
+    const json = Buffer.from(segment, 'base64url').toString('utf8');
+    const parsed = JSON.parse(json) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function verifyFirebaseIdToken(
+  authHeader: string | undefined
+): Promise<{ uid: string; emailVerified: boolean } | null> {
+  if (!FIREBASE_PROJECT_ID || !authHeader?.startsWith('Bearer ')) return null;
+  const token = authHeader.slice('Bearer '.length).trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = decodeBase64UrlJson(headerB64);
+  const payload = decodeBase64UrlJson(payloadB64);
+  if (!header || !payload) return null;
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const exp = payload.exp;
+  const iat = payload.iat;
+  const sub = payload.sub;
+  const iss = payload.iss;
+  const aud = payload.aud;
+  if (
+    typeof exp !== 'number' || exp <= nowSec ||
+    typeof iat !== 'number' || iat > nowSec + 300 ||
+    typeof sub !== 'string' || sub.length === 0 || sub.length > 128 ||
+    aud !== FIREBASE_PROJECT_ID ||
+    iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`
+  ) {
+    return null;
+  }
+  if (typeof payload.auth_time !== 'number' || payload.auth_time > nowSec + 300) {
+    return null;
+  }
+
+  // Untrusted key IDs must not invalidate Google's cache or select inherited keys.
+  const certs = await getGooglePublicCerts();
+  const cert = certs[header.kid];
+  if (typeof cert !== 'string') return null;
+
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(`${headerB64}.${payloadB64}`);
+  verifier.end();
+  const signature = Buffer.from(sigB64, 'base64url');
+  if (!verifier.verify(cert, signature)) return null;
+
+  return {
+    uid: sub,
+    emailVerified: payload.email_verified === true,
+  };
+}
 
 // --- Server-Side Gemini Client (Never exposed to browser) ---
 const AI_MODEL = 'gemini-3.5-flash-lite';
@@ -36,11 +139,18 @@ interface RateBucket {
 const rateLimits = new Map<string, RateBucket>();
 const responseCache = new Map<string, { expiresAt: number; data: unknown }>();
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_CACHE_ENTRIES = 200;
+const MAX_RATE_BUCKETS = 5000;
 const MAX_REQUESTS_PER_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 
 function checkRateLimit(key: string): { allowed: boolean; remaining: number; resetAt: number } {
   const now = Date.now();
+  if (rateLimits.size > MAX_RATE_BUCKETS) {
+    for (const [k, b] of rateLimits) {
+      if (now >= b.resetAt) rateLimits.delete(k);
+    }
+  }
   let bucket = rateLimits.get(key);
   if (!bucket || now >= bucket.resetAt) {
     bucket = { count: 0, resetAt: now + HOUR_MS };
@@ -54,8 +164,25 @@ function checkRateLimit(key: string): { allowed: boolean; remaining: number; res
   return { allowed: true, remaining: MAX_REQUESTS_PER_HOUR - bucket.count, resetAt: bucket.resetAt };
 }
 
-function getCacheKey(route: string, body: unknown): string {
-  return `${route}:${JSON.stringify(body).slice(0, 1200)}`;
+function getCacheKey(uid: string, route: string, body: unknown): string {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify([uid, route, body]))
+    .digest('hex');
+}
+
+function setCachedResponse(key: string, data: unknown): void {
+  const now = Date.now();
+  if (responseCache.size >= MAX_CACHE_ENTRIES) {
+    for (const [k, entry] of responseCache) {
+      if (entry.expiresAt <= now) responseCache.delete(k);
+    }
+    if (responseCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = responseCache.keys().next().value;
+      if (oldestKey) responseCache.delete(oldestKey);
+    }
+  }
+  responseCache.set(key, { expiresAt: now + CACHE_TTL_MS, data });
 }
 
 // Health check & AI availability status (returns no secrets)
@@ -103,6 +230,26 @@ function sanitizeTasks(raw: unknown): IncomingTaskSummary[] {
 
 // --- AI Assistant Plan & Chat Endpoint ---
 app.post('/api/ai/assist', async (req: Request, res: Response) => {
+  // Require a valid Firebase Auth ID token so unauthenticated callers cannot consume Gemini quota
+  let verifiedUser: { uid: string; emailVerified: boolean } | null = null;
+  try {
+    verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+  } catch (authErr) {
+    console.error('Firebase token verification error:', authErr);
+    res.status(503).json({
+      error: 'Authentication verification is temporarily unavailable. Try the built-in rules-based planner.',
+      code: 'AUTH_UNAVAILABLE',
+    });
+    return;
+  }
+  if (!verifiedUser?.emailVerified) {
+    res.status(401).json({
+      error: 'Sign in with Google to use Gemini AI, or use the built-in rules-based planner below.',
+      code: 'AUTH_REQUIRED',
+    });
+    return;
+  }
+
   const body = req.body as Record<string, unknown> | undefined;
   const mode = typeof body?.mode === 'string' ? body.mode.slice(0, 32) : 'chat';
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim().slice(0, 1200) : '';
@@ -118,8 +265,8 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
     return;
   }
 
-  // Rate limit per client IP
-  const clientKey = req.ip || 'unknown';
+  // Rate limit per authenticated user
+  const clientKey = `user:${verifiedUser.uid}`;
   const rate = checkRateLimit(clientKey);
   if (!rate.allowed) {
     res.status(429).json({
@@ -139,8 +286,14 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
     return;
   }
 
-  // Check cache
-  const cacheKey = getCacheKey(mode, { prompt, availabilityStart, availabilityEnd, todayDate, tasks });
+  // Check cache (scoped per authenticated user)
+  const cacheKey = getCacheKey(verifiedUser.uid, mode, {
+    prompt,
+    availabilityStart,
+    availabilityEnd,
+    todayDate,
+    tasks,
+  });
   const cached = responseCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     res.json({
@@ -286,7 +439,7 @@ ${taskContext}`;
       source: 'gemini',
     };
 
-    responseCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, data: payload });
+    setCachedResponse(cacheKey, payload);
     res.json({
       ...payload,
       cached: false,
@@ -305,7 +458,6 @@ ${taskContext}`;
           ? 'Free-tier Gemini quota is temporarily exhausted. Use the built-in rules-based planner for now.'
           : 'Could not reach Gemini AI right now. You can use the built-in rules-based planner anytime.',
       code: status === 429 ? 'QUOTA_EXHAUSTED' : 'AI_ERROR',
-      details: message.slice(0, 200),
     });
   }
 });

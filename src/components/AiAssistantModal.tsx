@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { buildRulesBasedPlan, formatTimeDisplay } from '../lib/logic';
+import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
 import type { AiPlanResponse, AiSuggestedTask, Task, UserPreferences } from '../types/dayquest';
 
@@ -68,12 +69,21 @@ export const AiAssistantModal: React.FC<Props> = ({
   const handleAsk = async (mode: string, customPrompt?: string) => {
     const text = (customPrompt ?? prompt).trim();
     if (!text) return;
+    if (!auth.currentUser) {
+      setError('Sign in with Google to use Gemini AI, or use the free offline rules-based planner below.');
+      setResult(null);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
+      const idToken = await auth.currentUser.getIdToken();
       const response = await fetch('/api/ai/assist', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           mode,
           prompt: text,

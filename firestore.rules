@@ -193,7 +193,7 @@ service cloud.firestore {
 
     function isValidFamilyMember(data, memberId) {
       return data.keys().hasAll(['uid', 'role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'joinedAt']) &&
-        data.keys().hasOnly(['uid', 'role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'optOutLeaderboard', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'optOutLeaderboard', 'inviteCode', 'joinedAt']) &&
         data.uid == memberId &&
         data.role in ['admin', 'member'] &&
         isShortString(data.displayName, 1, 60) &&
@@ -202,6 +202,7 @@ service cloud.firestore {
         data.totalXp is int && data.totalXp >= 0 &&
         data.level is int && data.level >= 1 &&
         (!('optOutLeaderboard' in data) || data.optOutLeaderboard is bool) &&
+        (!('inviteCode' in data) || (isShortString(data.inviteCode, 6, 24) && data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$'))) &&
         data.joinedAt is timestamp;
     }
 
@@ -399,7 +400,11 @@ service cloud.firestore {
         isValidFamilyInvite(incoming()) &&
         incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time &&
-        existsAfter(/databases/$(database)/documents/families/$(incoming().familyId));
+        existsAfter(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+        (
+          getAfter(/databases/$(database)/documents/families/$(incoming().familyId)).data.ownerId == request.auth.uid ||
+          isFamilyAdmin(incoming().familyId)
+        );
       allow update: if isVerifiedUser() &&
         isValidId(inviteCode) &&
         isValidFamilyInvite(incoming()) &&
@@ -444,7 +449,15 @@ service cloud.firestore {
           incoming().joinedAt == request.time &&
           (
             (incoming().role == 'admin' && getAfter(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid) ||
-            (incoming().role == 'member' && exists(/databases/$(database)/documents/families/$(familyId)))
+            (
+              incoming().role == 'member' &&
+              exists(/databases/$(database)/documents/families/$(familyId)) &&
+              ('inviteCode' in incoming()) &&
+              isValidId(incoming().inviteCode) &&
+              exists(/databases/$(database)/documents/familyInvites/$(incoming().inviteCode)) &&
+              get(/databases/$(database)/documents/familyInvites/$(incoming().inviteCode)).data.familyId == familyId &&
+              get(/databases/$(database)/documents/familyInvites/$(incoming().inviteCode)).data.active == true
+            )
           );
         allow update: if isVerifiedUser() &&
           isValidId(familyId) &&

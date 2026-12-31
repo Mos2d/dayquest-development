@@ -1168,7 +1168,8 @@ export function useDayQuestStore() {
   const createFamily = useCallback(
     async (name: string) => {
       if (!state.profile) return;
-      const inviteCode = `DQ${Math.random().toString(36).slice(2, 6).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
+      const inviteCode = 'DQ' + Array.from(crypto.getRandomValues(new Uint8Array(10)),
+        byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
       const familyId = makeSafeId('fam');
       const now = new Date().toISOString();
       const newFamily: FamilySpace = {
@@ -1279,6 +1280,7 @@ export function useDayQuestStore() {
             totalXp: state.profile.totalXp,
             level: state.profile.level,
             optOutLeaderboard: state.profile.optOutLeaderboard,
+            inviteCode: code,
             joinedAt: serverTimestamp(),
           });
           showToast(`Joined ${inv.familyName}`);
