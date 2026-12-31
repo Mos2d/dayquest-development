@@ -1,0 +1,522 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid));
+    }
+
+    function isFamilyAdmin(familyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringArray(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'avatarId', 'avatarColor', 'level', 'totalXp', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'avatarId', 'avatarColor', 'level', 'totalXp',
+          'selectedTitle', 'featuredBadgeIds', 'unlockedBadgeIds', 'familyId',
+          'optOutLeaderboard', 'shareStatsWithFamily', 'completedTasksCount',
+          'totalFocusMinutes', 'currentStreak', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isShortString(data.displayName, 1, 60) &&
+        isShortString(data.avatarId, 1, 40) &&
+        isShortString(data.avatarColor, 1, 20) &&
+        data.level is int && data.level >= 1 && data.level <= 500 &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        (!('selectedTitle' in data) || isShortString(data.selectedTitle, 0, 60)) &&
+        (!('featuredBadgeIds' in data) || isBoundedStringArray(data.featuredBadgeIds, 6)) &&
+        (!('unlockedBadgeIds' in data) || isBoundedStringArray(data.unlockedBadgeIds, 100)) &&
+        (!('familyId' in data) || isShortString(data.familyId, 0, 128)) &&
+        (!('optOutLeaderboard' in data) || data.optOutLeaderboard is bool) &&
+        (!('shareStatsWithFamily' in data) || data.shareStatsWithFamily is bool) &&
+        (!('completedTasksCount' in data) || (data.completedTasksCount is int && data.completedTasksCount >= 0)) &&
+        (!('totalFocusMinutes' in data) || (data.totalFocusMinutes is int && data.totalFocusMinutes >= 0)) &&
+        (!('currentStreak' in data) || (data.currentStreak is int && data.currentStreak >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'email', 'theme', 'reduceMotion', 'timezone',
+          'availabilityStart', 'availabilityEnd', 'quietHoursStart', 'quietHoursEnd',
+          'dailyPlanningReminderTime', 'notificationsEnabled', 'aiDailyLimit', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.theme in ['light', 'dark', 'system'] &&
+        (!('email' in data) || isShortString(data.email, 0, 200)) &&
+        (!('reduceMotion' in data) || data.reduceMotion is bool) &&
+        (!('timezone' in data) || isShortString(data.timezone, 0, 80)) &&
+        (!('availabilityStart' in data) || isShortString(data.availabilityStart, 0, 10)) &&
+        (!('availabilityEnd' in data) || isShortString(data.availabilityEnd, 0, 10)) &&
+        (!('quietHoursStart' in data) || isShortString(data.quietHoursStart, 0, 10)) &&
+        (!('quietHoursEnd' in data) || isShortString(data.quietHoursEnd, 0, 10)) &&
+        (!('dailyPlanningReminderTime' in data) || isShortString(data.dailyPlanningReminderTime, 0, 10)) &&
+        (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+        (!('aiDailyLimit' in data) || (data.aiDailyLimit is int && data.aiDailyLimit >= 0 && data.aiDailyLimit <= 100)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'categoryId', 'priority', 'status', 'xpValue', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'notes', 'categoryId', 'priority', 'status',
+          'dueDate', 'startTime', 'endTime', 'estimatedMinutes', 'locked',
+          'xpValue', 'xpAwarded', 'targetAmount', 'currentAmount', 'unit',
+          'goalId', 'recurrence', 'isInbox', 'isTopThree', 'isPrivateReligious',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isShortString(data.title, 1, 140) &&
+        isShortString(data.categoryId, 1, 64) &&
+        data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        data.status in ['todo', 'in_progress', 'done', 'archived'] &&
+        data.xpValue is int && data.xpValue >= 0 && data.xpValue <= 1000 &&
+        (!('notes' in data) || isShortString(data.notes, 0, 1500)) &&
+        (!('dueDate' in data) || isShortString(data.dueDate, 0, 20)) &&
+        (!('startTime' in data) || isShortString(data.startTime, 0, 10)) &&
+        (!('endTime' in data) || isShortString(data.endTime, 0, 10)) &&
+        (!('estimatedMinutes' in data) || (data.estimatedMinutes is int && data.estimatedMinutes >= 0 && data.estimatedMinutes <= 1440)) &&
+        (!('locked' in data) || data.locked is bool) &&
+        (!('xpAwarded' in data) || (data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 1000)) &&
+        (!('targetAmount' in data) || (data.targetAmount is number && data.targetAmount >= 0 && data.targetAmount <= 1000000)) &&
+        (!('currentAmount' in data) || (data.currentAmount is number && data.currentAmount >= 0 && data.currentAmount <= 1000000)) &&
+        (!('unit' in data) || isShortString(data.unit, 0, 30)) &&
+        (!('goalId' in data) || isShortString(data.goalId, 0, 128)) &&
+        (!('recurrence' in data) || data.recurrence in ['none', 'daily', 'weekly', 'monthly', 'custom']) &&
+        (!('isInbox' in data) || data.isInbox is bool) &&
+        (!('isTopThree' in data) || data.isTopThree is bool) &&
+        (!('isPrivateReligious' in data) || data.isPrivateReligious is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'categoryId', 'horizon', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'categoryId', 'horizon',
+          'targetAmount', 'currentAmount', 'unit', 'deadline',
+          'isPrivateReligious', 'xpReward', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isShortString(data.title, 1, 140) &&
+        isShortString(data.categoryId, 1, 64) &&
+        data.horizon in ['daily', 'weekly', 'monthly', 'long_term'] &&
+        data.status in ['active', 'paused', 'completed'] &&
+        (!('description' in data) || isShortString(data.description, 0, 1000)) &&
+        (!('targetAmount' in data) || (data.targetAmount is number && data.targetAmount >= 0)) &&
+        (!('currentAmount' in data) || (data.currentAmount is number && data.currentAmount >= 0)) &&
+        (!('unit' in data) || isShortString(data.unit, 0, 40)) &&
+        (!('deadline' in data) || isShortString(data.deadline, 0, 20)) &&
+        (!('isPrivateReligious' in data) || data.isPrivateReligious is bool) &&
+        (!('xpReward' in data) || (data.xpReward is int && data.xpReward >= 0 && data.xpReward <= 5000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll(['ownerId', 'focusMinutes', 'xpEarned', 'completedAt']) &&
+        data.keys().hasOnly(['ownerId', 'taskId', 'taskTitle', 'focusMinutes', 'breakMinutes', 'xpEarned', 'completedAt']) &&
+        data.ownerId == userId &&
+        data.focusMinutes is int && data.focusMinutes >= 1 && data.focusMinutes <= 240 &&
+        (!('breakMinutes' in data) || (data.breakMinutes is int && data.breakMinutes >= 0 && data.breakMinutes <= 120)) &&
+        (!('taskId' in data) || isShortString(data.taskId, 0, 128)) &&
+        (!('taskTitle' in data) || isShortString(data.taskTitle, 0, 140)) &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500 &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidXpTransaction(data, userId) {
+      return data.keys().hasAll(['ownerId', 'amount', 'reason', 'sourceType', 'sourceId', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'amount', 'reason', 'sourceType', 'sourceId', 'createdAt']) &&
+        data.ownerId == userId &&
+        data.amount is int && data.amount >= -1000 && data.amount <= 5000 &&
+        isShortString(data.reason, 1, 180) &&
+        data.sourceType in ['task', 'partial', 'focus', 'goal', 'milestone', 'habit', 'penalty', 'challenge', 'adjustment'] &&
+        isShortString(data.sourceId, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'inviteCode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'inviteCode', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isShortString(data.name, 1, 80) &&
+        isShortString(data.inviteCode, 6, 24) &&
+        data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMember(data, memberId) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'optOutLeaderboard', 'joinedAt']) &&
+        data.uid == memberId &&
+        data.role in ['admin', 'member'] &&
+        isShortString(data.displayName, 1, 60) &&
+        isShortString(data.avatarId, 1, 40) &&
+        isShortString(data.avatarColor, 1, 20) &&
+        data.totalXp is int && data.totalXp >= 0 &&
+        data.level is int && data.level >= 1 &&
+        (!('optOutLeaderboard' in data) || data.optOutLeaderboard is bool) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidFamilyInvite(data) {
+      return data.keys().hasAll(['familyId', 'familyName', 'createdBy', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['familyId', 'familyName', 'createdBy', 'active', 'createdAt']) &&
+        isValidId(data.familyId) &&
+        isShortString(data.familyName, 1, 80) &&
+        isValidId(data.createdBy) &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSharedTask(data, familyId) {
+      return data.keys().hasAll(['familyId', 'createdBy', 'title', 'listType', 'status', 'xpValue', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['familyId', 'createdBy', 'assignedTo', 'title', 'listType', 'status', 'xpValue', 'createdAt', 'updatedAt']) &&
+        data.familyId == familyId &&
+        isValidId(data.createdBy) &&
+        (!('assignedTo' in data) || isShortString(data.assignedTo, 0, 128)) &&
+        isShortString(data.title, 1, 140) &&
+        data.listType in ['task', 'grocery', 'chore', 'checklist'] &&
+        data.status in ['todo', 'done'] &&
+        data.xpValue is int && data.xpValue >= 0 && data.xpValue <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallenge(data, familyId) {
+      return data.keys().hasAll(['familyId', 'createdBy', 'title', 'mode', 'type', 'targetAmount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'familyId', 'createdBy', 'title', 'description', 'mode', 'type',
+          'targetAmount', 'currentAmount', 'finalReward', 'rewardClaimed',
+          'rewardFulfilled', 'status', 'deadline', 'createdAt', 'updatedAt'
+        ]) &&
+        data.familyId == familyId &&
+        isValidId(data.createdBy) &&
+        isShortString(data.title, 1, 120) &&
+        (!('description' in data) || isShortString(data.description, 0, 600)) &&
+        data.mode in ['individual', 'cooperative'] &&
+        data.type in ['xp_race', 'period_xp', 'task_count', 'focus_minutes', 'habit_streak', 'shared_project', 'custom'] &&
+        data.targetAmount is int && data.targetAmount >= 1 && data.targetAmount <= 1000000 &&
+        (!('currentAmount' in data) || (data.currentAmount is int && data.currentAmount >= 0)) &&
+        (!('finalReward' in data) || isShortString(data.finalReward, 0, 140)) &&
+        (!('rewardClaimed' in data) || data.rewardClaimed is bool) &&
+        (!('rewardFulfilled' in data) || data.rewardFulfilled is bool) &&
+        data.status in ['active', 'completed'] &&
+        (!('deadline' in data) || isShortString(data.deadline, 0, 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // User public-safe profile (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'avatarId', 'avatarColor', 'level', 'totalXp',
+          'selectedTitle', 'featuredBadgeIds', 'unlockedBadgeIds', 'familyId',
+          'optOutLeaderboard', 'shareStatsWithFamily', 'completedTasksCount',
+          'totalFocusMinutes', 'currentStreak', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Isolated PII & private preferences
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'theme', 'reduceMotion', 'timezone',
+            'availabilityStart', 'availabilityEnd', 'quietHoursStart', 'quietHoursEnd',
+            'dailyPlanningReminderTime', 'notificationsEnabled', 'aiDailyLimit', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      }
+
+      // Personal tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isOwner(userId) &&
+          isValidTask(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isOwner(userId) &&
+          isValidTask(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'categoryId', 'priority', 'status',
+            'dueDate', 'startTime', 'endTime', 'estimatedMinutes', 'locked',
+            'xpValue', 'xpAwarded', 'targetAmount', 'currentAmount', 'unit',
+            'goalId', 'recurrence', 'isInbox', 'isTopThree', 'isPrivateReligious',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+
+      // Personal goals
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(goalId) &&
+          isOwner(userId) &&
+          isValidGoal(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(goalId) &&
+          isOwner(userId) &&
+          isValidGoal(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'categoryId', 'horizon',
+            'targetAmount', 'currentAmount', 'unit', 'deadline',
+            'isPrivateReligious', 'xpReward', 'status', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(goalId);
+      }
+
+      // Focus sessions (immutable once completed)
+      match /focusSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidFocusSession(incoming(), userId) &&
+          incoming().completedAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      }
+
+      // XP ledger (append-only for transparent audit)
+      match /xpTransactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(txId) &&
+          isOwner(userId) &&
+          isValidXpTransaction(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(txId);
+      }
+    }
+
+    // Exact-ID invite code lookup (never listable)
+    match /familyInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(inviteCode) &&
+        isValidFamilyInvite(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/families/$(incoming().familyId));
+      allow update: if isVerifiedUser() &&
+        isValidId(inviteCode) &&
+        isValidFamilyInvite(incoming()) &&
+        incoming().familyId == existing().familyId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        isFamilyAdmin(existing().familyId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['active']);
+      allow delete: if isFamilyAdmin(existing().familyId) && isValidId(inviteCode);
+    }
+
+    // Private family workspace
+    match /families/{familyId} {
+      allow get: if isValidId(familyId) && isFamilyMember(familyId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid));
+      allow update: if isVerifiedUser() &&
+        isValidId(familyId) &&
+        isFamilyAdmin(familyId) &&
+        isValidFamily(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'inviteCode', 'updatedAt']);
+      allow delete: if isFamilyAdmin(familyId) && isValidId(familyId);
+
+      // Family members subcollection (Master Gate source of truth)
+      match /members/{memberId} {
+        allow get: if isValidId(familyId) && isValidId(memberId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId);
+        allow create: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(memberId) &&
+          memberId == request.auth.uid &&
+          isValidFamilyMember(incoming(), memberId) &&
+          incoming().joinedAt == request.time &&
+          (
+            (incoming().role == 'admin' && getAfter(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid) ||
+            (incoming().role == 'member' && exists(/databases/$(database)/documents/families/$(familyId)))
+          );
+        allow update: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(memberId) &&
+          isValidFamilyMember(incoming(), memberId) &&
+          incoming().uid == existing().uid &&
+          incoming().joinedAt == existing().joinedAt &&
+          (
+            // Tier 1: Family admin can update role or member info
+            (isFamilyAdmin(familyId) && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'optOutLeaderboard'])) ||
+            // Tier 2: Member can only update own profile summary (never role)
+            (isOwner(memberId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarId', 'avatarColor', 'totalXp', 'level', 'optOutLeaderboard']))
+          );
+        allow delete: if isValidId(familyId) && isValidId(memberId) && (isOwner(memberId) || isFamilyAdmin(familyId));
+      }
+
+      // Shared family tasks, chores, groceries
+      match /sharedTasks/{taskId} {
+        allow get: if isValidId(familyId) && isValidId(taskId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId) && resource.data.familyId == familyId;
+        allow create: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(taskId) &&
+          isFamilyMember(familyId) &&
+          isValidSharedTask(incoming(), familyId) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(taskId) &&
+          isFamilyMember(familyId) &&
+          isValidSharedTask(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (isFamilyAdmin(familyId) && incoming().diff(existing()).affectedKeys().hasOnly(['assignedTo', 'title', 'listType', 'status', 'xpValue', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'updatedAt']))
+          );
+        allow delete: if isValidId(familyId) && isValidId(taskId) && (isFamilyAdmin(familyId) || (isFamilyMember(familyId) && existing().createdBy == request.auth.uid));
+      }
+
+      // Family challenges & rewards
+      match /challenges/{challengeId} {
+        allow get: if isValidId(familyId) && isValidId(challengeId) && isFamilyMember(familyId);
+        allow list: if isFamilyMember(familyId) && resource.data.familyId == familyId;
+        allow create: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(challengeId) &&
+          isFamilyMember(familyId) &&
+          isValidChallenge(incoming(), familyId) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(challengeId) &&
+          isFamilyMember(familyId) &&
+          isValidChallenge(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Terminal state guard: completed challenges only editable by admin
+            (existing().status == 'completed' && isFamilyAdmin(familyId) && incoming().diff(existing()).affectedKeys().hasOnly(['rewardClaimed', 'rewardFulfilled', 'updatedAt'])) ||
+            (existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount', 'status', 'rewardClaimed', 'rewardFulfilled', 'updatedAt']))
+          );
+        allow delete: if isValidId(familyId) && isValidId(challengeId) && isFamilyAdmin(familyId);
+      }
+    }
+  }
+}

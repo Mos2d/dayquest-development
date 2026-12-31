@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 220" width="880" height="220">
+  <defs>
+    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(18, 22) scale(0.34375)">
+    <rect width="512" height="512" rx="112" fill="url(#bgLight)"/>
+    <circle cx="256" cy="256" r="144" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" opacity="0.28"/>
+    <path d="M 256 112 A 144 144 0 1 1 130 326" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+    <circle cx="256" cy="206" r="34" fill="#FDE68A"/>
+    <path d="M 192 276 L 238 320 L 328 228" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="232" y="140" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="112" font-weight="700" letter-spacing="-3" fill="#0F172A">DayQuest</text>
+</svg>

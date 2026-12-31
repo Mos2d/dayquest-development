@@ -1,0 +1,80 @@
+{
+  "application": "DayQuest",
+  "purpose": "30-second launch trailer visual asset pack for HyperFrames",
+  "generatedAt": "2026-12-30",
+  "demoIdentity": {
+    "displayName": "Amina (fictional)",
+    "familyName": "Oakridge Family (fictional)",
+    "members": ["Amina", "Maya", "Omar", "Karim", "Sara"],
+    "inviteCodeDisplayed": "DEMO-5000 (fictional) / HOME-DEMO (fictional)",
+    "containsRealUserData": false,
+    "savedToProductionDatabase": false
+  },
+  "captureSpec": {
+    "viewportCss": { "width": 390, "height": 844 },
+    "deviceScaleFactor": 3,
+    "screenshotPixels": { "width": 1170, "height": 2532 },
+    "theme": "light (with dark-mode bonus state at states/today-dark.png)",
+    "browserChrome": false
+  },
+  "brand": [
+    { "file": "brand/logo.png", "size": "1024x1024", "transparent": true, "shows": "DayQuest rounded square gradient app icon" },
+    { "file": "brand/logo-mark-transparent.png", "size": "1024x1024", "transparent": true, "shows": "Standalone compass progress arc + sun + checkmark mark" },
+    { "file": "brand/logo-wordmark-light.png", "size": "1760x440", "transparent": true, "shows": "Horizontal icon + DayQuest wordmark for light backgrounds" },
+    { "file": "brand/logo-wordmark-dark.png", "size": "1760x440", "transparent": true, "shows": "Horizontal icon + DayQuest wordmark for dark backgrounds" },
+    { "file": "brand/logo.svg", "size": "512x512 vector", "transparent": true, "shows": "Source SVG app icon" },
+    { "file": "brand/logo-mark-transparent.svg", "size": "512x512 vector", "transparent": true, "shows": "Source SVG transparent emblem" },
+    { "file": "brand/logo-wordmark-light.svg", "size": "880x220 vector", "transparent": true, "shows": "Source SVG wordmark (light)" },
+    { "file": "brand/logo-wordmark-dark.svg", "size": "880x220 vector", "transparent": true, "shows": "Source SVG wordmark (dark)" },
+    { "file": "brand/app-icon-512.png", "size": "512x512", "shows": "Exact PWA 512px icon from /public/" },
+    { "file": "brand/app-icon-192.png", "size": "192x192", "shows": "Exact PWA 192px icon from /public/" },
+    { "file": "brand/apple-touch-icon.png", "size": "180x180", "shows": "Exact iOS home screen icon from /public/" },
+    { "file": "brand/brand-reference.md", "shows": "Human-readable brand colors, typography, radii, icon style, light/dark modes" },
+    { "file": "brand/brand-tokens.json", "shows": "Machine-readable design tokens JSON" }
+  ],
+  "screenshots": [
+    { "file": "screenshots/logo.png", "size": "1024x1024", "shows": "DayQuest transparent app logo" },
+    { "file": "screenshots/today.png", "size": "1170x2532", "shows": "Today dashboard with greeting, 13% progress bar, Top 3 priorities (biology, Quran private, groceries), quick-add & Plan my day buttons" },
+    { "file": "screenshots/task-add.png", "size": "1170x2532", "shows": "New Task creation sheet prefilled with 'Prepare biology flashcard deck'" },
+    { "file": "screenshots/ai-assistant.png", "size": "1170x2532", "shows": "DayQuest Assistant modal with natural-language planning request, shortcuts, and privacy note" },
+    { "file": "screenshots/ai-plan.png", "size": "1170x2532", "shows": "Generated schedule preview card with selectable tasks, breaks, time slots, and XP values (captured using the app's real built-in rules-based planner)" },
+    { "file": "screenshots/calendar.png", "size": "1170x2532", "shows": "Calendar Day view with scheduled Quran (locked), biology study, cooking (done), focus session, and groceries plus Day/Week/Month switcher & .ics export" },
+    { "file": "screenshots/goals.png", "size": "1170x2532", "shows": "Personal Goals & Habits page showing Read Deep Work (135/300 pages, 45%) and Ace Biology Midterm Exam" },
+    { "file": "screenshots/progress-before.png", "size": "1170x2532", "shows": "Before state: Read Deep Work goal at 135/300 pages (45%), Halfway mark milestone unchecked" },
+    { "file": "screenshots/progress-after.png", "size": "1170x2532", "shows": "After state: Read Deep Work goal increased to 150/300 pages (50%), Halfway mark milestone checked off, and real 'Thousand Strong' badge unlock toast" },
+    { "file": "screenshots/focus.png", "size": "1170x2532", "shows": "Focus timer modal at 25:00 with presets (25/5, 40/10, 50/5, 50/10, Custom), linked biology task, and recent sessions" },
+    { "file": "screenshots/leaderboard.png", "size": "1170x2532", "shows": "Oakridge Family Weekly Standings with 4 ranked members (Maya, Amina, Omar, Karim), built-in avatars, XP totals, and cooperative opt-out checkbox" },
+    { "file": "screenshots/challenge.png", "size": "1170x2532", "shows": "Race to 5,000 XP cooperative challenge at 3,420 / 5,000 XP (68%) with 5 member bars, two milestones (1,000 XP fulfilled, 2,500 XP ready), and final reward" },
+    { "file": "screenshots/badges.png", "size": "1170x2532", "shows": "Achievements gallery inside Profile modal showing unlocked badges (First Step, Getting Going, Deep Minute) and rarity progress" },
+    { "file": "screenshots/avatar-picker.png", "size": "1170x2532", "shows": "Profile avatar & color picker with 8 palette swatches and 24 built-in geometric vector avatars" },
+    { "file": "screenshots/family-join.png", "size": "1170x2532", "shows": "Family Space Create / Join screen with fictional code HOME-DEMO entered" }
+  ],
+  "states": [
+    { "file": "states/today-dark.png", "size": "1170x2532", "shows": "Today dashboard in Dark Mode (#0D1117 / #161B22) for light/dark transition shots" },
+    { "file": "states/task-complete-before.png", "size": "1170x2532", "shows": "Today before completing 'Buy groceries for the week' (13% progress, 70 XP today)" },
+    { "file": "states/task-complete-after.png", "size": "1170x2532", "shows": "Today immediately after completing 'Buy groceries for the week' (25% progress, 95 XP today)" },
+    { "file": "states/achievement-unlock.png", "size": "1170x2532", "shows": "Real badge unlock toast ('Badge unlocked: Thousand Strong / View in your profile gallery') triggered after crossing 1,000 XP" },
+    { "file": "states/focus-ready.png", "size": "1170x2532", "shows": "Focus timer ready state at 25:00 with Start button" },
+    { "file": "states/focus-running.png", "size": "1170x2532", "shows": "Focus timer actively counting down with Pause control" },
+    { "file": "states/xp-ledger.png", "size": "1170x2532", "shows": "Transparent XP Ledger showing task, partial progress, focus session, and milestone XP awards" },
+    { "file": "states/challenge-milestone-before.png", "size": "1170x2532", "shows": "Race to 5,000 XP milestone '2,500 XP: Family board game evening' showing 'Mark fulfilled' button" },
+    { "file": "states/challenge-milestone-after.png", "size": "1170x2532", "shows": "Same milestone updated to 'Fulfilled'" }
+  ],
+  "recordings": [
+    { "file": "recordings/add-task.webm", "shows": "Opening Add task sheet, typing 'Prepare biology flashcard deck', and saving" },
+    { "file": "recordings/ai-plan-day.webm", "shows": "Opening DayQuest Assistant, entering a daily prompt, and generating a schedule preview" },
+    { "file": "recordings/complete-task-xp.webm", "shows": "Completing 'Buy groceries for the week' and seeing progress bar update + XP/badge toast" },
+    { "file": "recordings/focus-session.webm", "shows": "Opening Focus timer and starting a live countdown" }
+  ],
+  "scripts": [
+    { "file": "build-demo-data.mjs", "shows": "Rebuilds demo-data.json with relative dates and zero real PII" },
+    { "file": "capture-screenshots.mjs", "shows": "Re-captures all 3x Retina screenshots via playwright-cli" },
+    { "file": "record-clips.mjs", "shows": "Re-records all 4 mobile WebM clips via playwright-cli" }
+  ],
+  "notes": [
+    "All requested features exist in the live app and were captured directly from real rendered components.",
+    "ai-plan.png and ai-plan-day.webm use the app's authentic built-in rules-based planner inside the real Assistant modal (no live paid API call or fabricated mock screen).",
+    "Achievement unlocks appear as the app's real floating toast notification (captured in states/achievement-unlock.png) rather than a fullscreen confetti modal.",
+    "Calendar screenshots use Day view to showcase multiple scheduled activities on a single mobile frame without empty weekday padding."
+  ]
+}

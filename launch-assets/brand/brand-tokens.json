@@ -1,0 +1,118 @@
+{
+  "appName": "DayQuest",
+  "tagline": "Organize your day, build habits, and stay motivated together.",
+  "colors": {
+    "primary": {
+      "brand": "#0F766E",
+      "brandHover": "#115E59",
+      "brandAccent": "#0D9488",
+      "brandSoftLight": "#F0FDFA",
+      "brandBorderLight": "#99F6E4"
+    },
+    "secondary": {
+      "xpAmber": "#B45309",
+      "xpAmberLight": "#FDE68A",
+      "xpAmberBgLight": "#FFFBEB",
+      "xpAmberDark": "#FBBF24",
+      "focusIndigo": "#4F46E5",
+      "destructiveRose": "#E11D48"
+    },
+    "lightMode": {
+      "background": "#F7F8FA",
+      "surface": "#FFFFFF",
+      "surfaceSubtle": "#F1F5F9",
+      "border": "#E2E8F0",
+      "borderStrong": "#CBD5E1",
+      "textPrimary": "#0F172A",
+      "textSecondary": "#475569",
+      "textMuted": "#64748B"
+    },
+    "darkMode": {
+      "background": "#0D1117",
+      "surface": "#161B22",
+      "surfaceSubtle": "#1E293B",
+      "border": "#1E293B",
+      "borderStrong": "#334155",
+      "textPrimary": "#F1F5F9",
+      "textSecondary": "#CBD5E1",
+      "textMuted": "#94A3B8"
+    },
+    "categories": {
+      "study": "#2563EB",
+      "quran": "#0F766E",
+      "religion": "#0D9488",
+      "work": "#475569",
+      "family": "#DB2777",
+      "chores": "#B45309",
+      "groceries": "#059669",
+      "health": "#DC2626",
+      "reading": "#7C3AED",
+      "cooking": "#EA580C",
+      "entertainment": "#4F46E5",
+      "rest": "#0284C7",
+      "personal": "#64748B",
+      "other": "#71717A"
+    },
+    "badgeRarities": {
+      "common": { "color": "#475569", "border": "#CBD5E1", "bg": "#F8FAFC" },
+      "uncommon": { "color": "#0F766E", "border": "#99F6E4", "bg": "#F0FDFA" },
+      "rare": { "color": "#1D4ED8", "border": "#BFDBFE", "bg": "#EFF6FF" },
+      "epic": { "color": "#7E22CE", "border": "#E9D5FF", "bg": "#FAF5FF" },
+      "legendary": { "color": "#B45309", "border": "#FDE68A", "bg": "#FFFBEB" }
+    },
+    "avatarPalette": [
+      "#0F766E",
+      "#1D4ED8",
+      "#B45309",
+      "#BE123C",
+      "#15803D",
+      "#334155",
+      "#7E22CE",
+      "#C2410C"
+    ]
+  },
+  "typography": {
+    "display": {
+      "family": "Plus Jakarta Sans",
+      "fallback": "system-ui, -apple-system, sans-serif",
+      "weights": [500, 600, 700, 800],
+      "usage": "Headings, greeting, wordmark, card titles, modal headers"
+    },
+    "body": {
+      "family": "DM Sans",
+      "fallback": "system-ui, -apple-system, sans-serif",
+      "weights": [400, 500, 600, 700],
+      "usage": "Body copy, task rows, labels, buttons, descriptions"
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "fallback": "ui-monospace, SFMono-Regular, monospace",
+      "weights": [400, 500, 600],
+      "usage": "Times, focus countdown, XP values, dates, tabular numerals"
+    }
+  },
+  "radii": {
+    "small": "8px (rounded-lg)",
+    "control": "12px (rounded-xl)",
+    "taskCard": "16px (rounded-2xl)",
+    "heroCard": "24px (rounded-3xl)",
+    "pill": "9999px (progress tracks & dots only)",
+    "appIcon": "112px on 512px canvas (21.9%)"
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Clean rounded outline strokes (2px default), monochrome or accent-tinted",
+    "avatars": "24 built-in geometric vector SVG avatars (animals, nature, characters, initials) paired with 8 solid palette backgrounds",
+    "badges": "19 vector rarity emblems rendered with subtle borders and category accents"
+  },
+  "motion": {
+    "fadeUp": "200ms cubic-bezier(0.16, 1, 0.3, 1)",
+    "pop": "240ms cubic-bezier(0.16, 1, 0.3, 1)",
+    "reducedMotionSupported": true
+  },
+  "viewport": {
+    "mobileCaptureCss": { "width": 390, "height": 844 },
+    "deviceScaleFactor": 3,
+    "mobileCapturePx": { "width": 1170, "height": 2532 }
+  }
+}

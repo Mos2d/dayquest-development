@@ -1,0 +1,6 @@
+{
+  "name": "DayQuest",
+  "description": "An intelligent personal and family productivity app for daily planning, tasks, goals, habits, focus sessions, and shared rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

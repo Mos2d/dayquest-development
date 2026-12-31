@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Public-safe user profile without PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarId": { "type": "string", "maxLength": 40 },
+        "avatarColor": { "type": "string", "maxLength": 20 },
+        "level": { "type": "integer" },
+        "totalXp": { "type": "integer" },
+        "selectedTitle": { "type": "string", "maxLength": 60 },
+        "featuredBadgeIds": { "type": "array" },
+        "unlockedBadgeIds": { "type": "array" },
+        "familyId": { "type": "string", "maxLength": 128 },
+        "optOutLeaderboard": { "type": "boolean" },
+        "shareStatsWithFamily": { "type": "boolean" },
+        "completedTasksCount": { "type": "integer" },
+        "totalFocusMinutes": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "avatarId", "avatarColor", "level", "totalXp", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private Info",
+      "description": "Private settings and PII isolated strictly to the account owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "reduceMotion": { "type": "boolean" },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "availabilityStart": { "type": "string", "maxLength": 10 },
+        "availabilityEnd": { "type": "string", "maxLength": 10 },
+        "quietHoursStart": { "type": "string", "maxLength": 10 },
+        "quietHoursEnd": { "type": "string", "maxLength": 10 },
+        "dailyPlanningReminderTime": { "type": "string", "maxLength": 10 },
+        "notificationsEnabled": { "type": "boolean" },
+        "aiDailyLimit": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "theme", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Personal task with optional partial completion, checklist, recurrence, and XP.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "categoryId": { "type": "string", "maxLength": 64 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done", "archived"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "estimatedMinutes": { "type": "integer" },
+        "locked": { "type": "boolean" },
+        "xpValue": { "type": "integer" },
+        "xpAwarded": { "type": "integer" },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "recurrence": { "type": "string", "enum": ["none", "daily", "weekly", "monthly", "custom"] },
+        "isInbox": { "type": "boolean" },
+        "isTopThree": { "type": "boolean" },
+        "isPrivateReligious": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "categoryId", "priority", "status", "xpValue", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Personal goal with measurable target, milestones, and optional religious privacy.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "categoryId": { "type": "string", "maxLength": 64 },
+        "horizon": { "type": "string", "enum": ["daily", "weekly", "monthly", "long_term"] },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "isPrivateReligious": { "type": "boolean" },
+        "xpReward": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "paused", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "categoryId", "horizon", "status", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "Focus Session",
+      "description": "Recorded completed focus timer session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "taskTitle": { "type": "string", "maxLength": 140 },
+        "focusMinutes": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "focusMinutes", "xpEarned", "completedAt"]
+    },
+    "XpTransaction": {
+      "title": "XP Transaction",
+      "description": "Idempotent record of XP earned or adjusted.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "integer" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "sourceType": { "type": "string", "enum": ["task", "partial", "focus", "goal", "milestone", "habit", "penalty", "challenge", "adjustment"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "amount", "reason", "sourceType", "sourceId", "createdAt"]
+    },
+    "Family": {
+      "title": "Family Space",
+      "description": "Private family workspace root document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "Family Member",
+      "description": "Membership record controlling family RBAC and shared progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarId": { "type": "string", "maxLength": 40 },
+        "avatarColor": { "type": "string", "maxLength": 20 },
+        "totalXp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "optOutLeaderboard": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "displayName", "avatarId", "avatarColor", "totalXp", "level", "joinedAt"]
+    },
+    "FamilyInvite": {
+      "title": "Family Invite",
+      "description": "Validated invite code document for joining a family.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "familyName": { "type": "string", "maxLength": 80 },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "familyName", "createdBy", "active", "createdAt"]
+    },
+    "SharedTask": {
+      "title": "Shared Task",
+      "description": "Family shared task, chore, or grocery item.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "listType": { "type": "string", "enum": ["task", "grocery", "chore", "checklist"] },
+        "status": { "type": "string", "enum": ["todo", "done"] },
+        "xpValue": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "createdBy", "title", "listType", "status", "xpValue", "createdAt", "updatedAt"]
+    },
+    "Challenge": {
+      "title": "Family Challenge",
+      "description": "Customizable family productivity challenge with milestones and reward.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "mode": { "type": "string", "enum": ["individual", "cooperative"] },
+        "type": { "type": "string", "enum": ["xp_race", "period_xp", "task_count", "focus_minutes", "habit_streak", "shared_project", "custom"] },
+        "targetAmount": { "type": "integer" },
+        "currentAmount": { "type": "integer" },
+        "finalReward": { "type": "string", "maxLength": 140 },
+        "rewardClaimed": { "type": "boolean" },
+        "rewardFulfilled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "createdBy", "title", "mode", "type", "targetAmount", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Public-safe profile for a DayQuest user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateInfo" },
+      "description": "Owner-only PII and preferences."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "Task" },
+      "description": "Owner-only personal tasks."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "Goal" },
+      "description": "Owner-only personal goals and milestones."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "FocusSession" },
+      "description": "Owner-only focus timer sessions."
+    },
+    "/users/{userId}/xpTransactions/{txId}": {
+      "schema": { "$ref": "XpTransaction" },
+      "description": "Owner-only XP ledger entries."
+    },
+    "/families/{familyId}": {
+      "schema": { "$ref": "Family" },
+      "description": "Private family workspace."
+    },
+    "/families/{familyId}/members/{memberId}": {
+      "schema": { "$ref": "FamilyMember" },
+      "description": "Family membership records for RBAC."
+    },
+    "/familyInvites/{inviteCode}": {
+      "schema": { "$ref": "FamilyInvite" },
+      "description": "Exact-ID invite lookup for joining a family."
+    },
+    "/families/{familyId}/sharedTasks/{taskId}": {
+      "schema": { "$ref": "SharedTask" },
+      "description": "Shared family tasks, chores, and groceries."
+    },
+    "/families/{familyId}/challenges/{challengeId}": {
+      "schema": { "$ref": "Challenge" },
+      "description": "Family productivity challenges and rewards."
+    }
+  }
+}

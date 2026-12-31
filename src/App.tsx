@@ -1,0 +1,432 @@
+import React, { useState } from 'react';
+import {
+  Bell,
+  Calendar,
+  CheckSquare,
+  Plus,
+  Sparkles,
+  Sun,
+  Target,
+  Timer,
+  Users,
+} from 'lucide-react';
+import { useDayQuestStore } from './hooks/useDayQuestStore';
+import { OfflineIndicator } from './hooks/usePWAInstall';
+import { OnboardingView } from './components/OnboardingView';
+import { TodayView } from './components/TodayView';
+import { TasksView } from './components/TasksView';
+import { CalendarView } from './components/CalendarView';
+import { GoalsView } from './components/GoalsView';
+import { FamilyView } from './components/FamilyView';
+import { TaskModal } from './components/TaskModal';
+import { FocusModal } from './components/FocusModal';
+import { AiAssistantModal } from './components/AiAssistantModal';
+import { ProfileModal } from './components/ProfileModal';
+import { UserAvatar } from './components/AvatarBadgeArt';
+import { computeLevelInfo } from './lib/logic';
+import type { NavTab, Task } from './types/dayquest';
+
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'today', label: 'Today', icon: Sun },
+  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'calendar', label: 'Calendar', icon: Calendar },
+  { id: 'goals', label: 'Goals', icon: Target },
+  { id: 'family', label: 'Family', icon: Users },
+];
+
+export default function App() {
+  const store = useDayQuestStore();
+  const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [defaultTaskDate, setDefaultTaskDate] = useState<string | undefined>(undefined);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  if (!store.profile) {
+    return (
+      <OnboardingView
+        onStartDemo={(name, avatarId, avatarColor) => store.startDemoMode(name, avatarId, avatarColor)}
+        onGoogleLogin={store.loginWithGoogle}
+      />
+    );
+  }
+
+  const levelInfo = computeLevelInfo(store.profile.totalXp);
+
+  const openQuickAdd = (dateIso?: string) => {
+    setEditingTask(null);
+    setDefaultTaskDate(dateIso);
+    setTaskModalOpen(true);
+  };
+
+  const openEditTask = (task: Task) => {
+    setEditingTask(task);
+    setDefaultTaskDate(task.dueDate || undefined);
+    setTaskModalOpen(true);
+  };
+
+  const openFocusForTask = (taskId?: string) => {
+    if (taskId) {
+      store.updateTimer({ selectedTaskId: taskId });
+    }
+    setFocusOpen(true);
+  };
+
+  const handleSaveTask = (
+    data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ) => {
+    if (editingId) {
+      store.updateTask(editingId, data);
+    } else {
+      store.addTask(data);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F7F8FA] dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 flex">
+      {/* Desktop sidebar rail */}
+      <aside className="hidden md:flex md:w-64 lg:w-68 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] sticky top-0 h-screen p-5 justify-between">
+        <div className="space-y-6">
+          <div className="px-2">
+            <span className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              DayQuest
+            </span>
+          </div>
+
+          <nav aria-label="Main navigation" className="space-y-1">
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActiveTab(id)}
+                  className={`w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-teal-50 dark:bg-teal-900/25 text-teal-800 dark:text-teal-200'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => openQuickAdd()}
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add task</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 text-sm font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-100/70 dark:hover:bg-teal-900/35 transition-colors"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Assistant</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusOpen(true)}
+              className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Timer className="h-4 w-4" />
+              <span>Focus timer</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Profile footer button */}
+        <button
+          type="button"
+          onClick={() => setProfileOpen(true)}
+          className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+        >
+          <UserAvatar
+            avatarId={store.profile.avatarId}
+            color={store.profile.avatarColor}
+            name={store.profile.displayName}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold truncate text-slate-900 dark:text-slate-100">
+              {store.profile.displayName}
+            </p>
+            <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              Lvl {levelInfo.level} · {store.profile.totalXp} XP
+            </p>
+          </div>
+        </button>
+      </aside>
+
+      {/* Main content area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Compact sticky top header (<= 56px tall for mobile sticky cap) */}
+        <header className="sticky top-0 z-30 h-14 flex items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-[#0D1117]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-safe">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="md:hidden font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              DayQuest
+            </span>
+            <span className="hidden md:inline text-sm font-medium text-slate-500 dark:text-slate-400 capitalize whitespace-nowrap">
+              {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 relative">
+            <button
+              type="button"
+              aria-label="Open AI assistant"
+              onClick={() => setAiOpen(true)}
+              className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30"
+            >
+              <Sparkles className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Open focus timer"
+              onClick={() => setFocusOpen(true)}
+              className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Timer className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Notifications"
+              onClick={() => {
+                setNotifOpen((v) => !v);
+                if (!notifOpen) store.markAllNotificationsRead();
+              }}
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Bell className="h-5 w-5" />
+              {store.unreadNotifications > 0 && (
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label="Open profile and settings"
+              onClick={() => setProfileOpen(true)}
+              className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl"
+            >
+              <UserAvatar
+                avatarId={store.profile.avatarId}
+                color={store.profile.avatarColor}
+                name={store.profile.displayName}
+                size="xs"
+              />
+            </button>
+
+            {/* Notifications popover */}
+            {notifOpen && (
+              <div className="absolute right-0 top-12 w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <span className="font-display text-sm font-semibold">Reminders</span>
+                  <button type="button" onClick={() => setNotifOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">
+                    Close
+                  </button>
+                </div>
+                {store.notifications.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-500">All caught up — no new reminders.</p>
+                ) : (
+                  <ul className="mt-2 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                    {store.notifications.slice(0, 8).map((n) => (
+                      <li key={n.id} className="py-2.5 text-xs">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">{n.title}</p>
+                        <p className="text-slate-500 mt-0.5">{n.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Scrollable main workspace */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+          {activeTab === 'today' && (
+            <TodayView
+              profile={store.profile}
+              tasks={store.tasks}
+              habits={store.habits}
+              categories={store.categories}
+              xpTransactions={store.xpTransactions}
+              onToggleTask={store.toggleTaskComplete}
+              onUpdateProgress={store.updateTaskProgress}
+              onEditTask={openEditTask}
+              onPostponeTask={store.postponeTaskToTomorrow}
+              onQuickAdd={() => openQuickAdd()}
+              onOpenFocus={openFocusForTask}
+              onOpenAi={() => setAiOpen(true)}
+              onIncrementHabit={store.incrementHabit}
+            />
+          )}
+
+          {activeTab === 'tasks' && (
+            <TasksView
+              tasks={store.tasks}
+              categories={store.categories}
+              onToggleTask={store.toggleTaskComplete}
+              onUpdateProgress={store.updateTaskProgress}
+              onToggleSubtask={store.toggleSubtask}
+              onEditTask={openEditTask}
+              onDuplicateTask={store.duplicateTask}
+              onDeleteTask={store.deleteTask}
+              onQuickAdd={() => openQuickAdd()}
+              onAddCategory={store.addCategory}
+            />
+          )}
+
+          {activeTab === 'calendar' && (
+            <CalendarView
+              tasks={store.tasks}
+              goals={store.goals}
+              categories={store.categories}
+              availabilityStart={store.preferences.availabilityStart}
+              availabilityEnd={store.preferences.availabilityEnd}
+              onUpdateAvailability={(start, end) =>
+                store.updatePreferences({ availabilityStart: start, availabilityEnd: end })
+              }
+              onUpdateTask={store.updateTask}
+              onEditTask={openEditTask}
+              onQuickAddForDate={(dateIso) => openQuickAdd(dateIso)}
+            />
+          )}
+
+          {activeTab === 'goals' && (
+            <GoalsView
+              goals={store.goals}
+              habits={store.habits}
+              categories={store.categories}
+              onAddGoal={store.addGoal}
+              onUpdateGoalProgress={store.updateGoalProgress}
+              onToggleMilestone={store.toggleMilestone}
+              onDeleteGoal={store.deleteGoal}
+              onAddHabit={store.addHabit}
+              onIncrementHabit={store.incrementHabit}
+              onToggleHabitPause={store.toggleHabitPause}
+              onDeleteHabit={store.deleteHabit}
+            />
+          )}
+
+          {activeTab === 'family' && (
+            <FamilyView
+              profile={store.profile}
+              family={store.family}
+              onCreateFamily={store.createFamily}
+              onJoinFamily={store.joinFamilyByCode}
+              onAddSharedTask={store.addSharedTask}
+              onToggleSharedTask={store.toggleSharedTask}
+              onDeleteSharedTask={store.deleteSharedTask}
+              onAddChallenge={store.addChallenge}
+              onUpdateChallengeReward={store.updateChallengeReward}
+              onUpdateRules={store.updateFamilyRules}
+              onUpdateProfile={store.updateProfile}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Fixed 5-tab mobile bottom navigation bar (<= 64px height) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
+      >
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setActiveTab(id)}
+              className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 transition-colors ${
+                active ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="h-[21px] w-[21px]" />
+              <span className="text-[10px] font-medium tracking-tight">{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Modals & drawers */}
+      <TaskModal
+        open={taskModalOpen}
+        onClose={() => setTaskModalOpen(false)}
+        editingTask={editingTask}
+        categories={store.categories}
+        goals={store.goals}
+        defaultDate={defaultTaskDate}
+        onSave={handleSaveTask}
+        onDelete={store.deleteTask}
+      />
+
+      <FocusModal
+        open={focusOpen}
+        onClose={() => setFocusOpen(false)}
+        timer={store.timer}
+        tasks={store.tasks}
+        sessions={store.focusSessions}
+        onUpdateTimer={store.updateTimer}
+        onCompleteSession={store.completeFocusSession}
+      />
+
+      <AiAssistantModal
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        tasks={store.tasks}
+        preferences={store.preferences}
+        onApplyTasks={store.applyAiSuggestedTasks}
+      />
+
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        profile={store.profile}
+        preferences={store.preferences}
+        xpTransactions={store.xpTransactions}
+        focusSessions={store.focusSessions}
+        goals={store.goals}
+        habits={store.habits}
+        family={store.family}
+        hasDemoData={store.hasDemoData}
+        onUpdateProfile={store.updateProfile}
+        onUpdatePreferences={store.updatePreferences}
+        onClearSampleData={store.clearSampleData}
+        onExportData={store.exportUserDataJson}
+        onDeleteAllData={store.deleteAllData}
+        onLogout={store.logout}
+      />
+
+      {/* Toast feedback */}
+      {store.toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-center shadow-xl animate-dq-pop"
+        >
+          <p className="text-sm font-medium text-white whitespace-nowrap">{store.toast.title}</p>
+          {store.toast.subtitle && (
+            <p className="text-xs text-slate-300 whitespace-nowrap">{store.toast.subtitle}</p>
+          )}
+        </div>
+      )}
+
+      <OfflineIndicator />
+    </div>
+  );
+}
