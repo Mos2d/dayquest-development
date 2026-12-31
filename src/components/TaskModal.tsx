@@ -34,8 +34,8 @@ export const TaskModal: React.FC<Props> = ({
   const [dueDate, setDueDate] = useState(defaultDate ?? getTodayIso());
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
-  const [estimatedMinutes, setEstimatedMinutes] = useState(30);
-  const [xpValue, setXpValue] = useState(30);
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number | ''>(30);
+  const [xpValue, setXpValue] = useState<number | ''>(30);
   const [xpTouched, setXpTouched] = useState(false);
   const [notes, setNotes] = useState('');
   const [isInbox, setIsInbox] = useState(false);
@@ -110,8 +110,10 @@ export const TaskModal: React.FC<Props> = ({
   }, [defaultDate, defaultVisibility, editingTask, open]);
 
   // Default scoring is time-based: one Point per estimated minute.
+  const numericEstimatedMinutes = typeof estimatedMinutes === 'number' ? estimatedMinutes : 0;
+  const numericXpValue = typeof xpValue === 'number' ? xpValue : 0;
   const suggestion = suggestTaskXp({
-    estimatedMinutes,
+    estimatedMinutes: numericEstimatedMinutes,
     priority,
     categoryId,
     isPrivateReligious,
@@ -120,7 +122,7 @@ export const TaskModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!xpTouched && open && !editingTask) {
-      setXpValue(isPrivateReligious ? 0 : Math.max(0, Math.round(estimatedMinutes || 0)));
+      setXpValue(isPrivateReligious ? 0 : Math.max(0, Math.round(numericEstimatedMinutes)));
     }
   }, [suggestion.xp, xpTouched, open, editingTask]);
 
@@ -150,9 +152,9 @@ export const TaskModal: React.FC<Props> = ({
         dueDate: isInbox ? '' : dueDate,
         startTime: isInbox ? '' : startTime,
         endTime: isInbox ? '' : endTime,
-        estimatedMinutes: Math.max(5, Math.min(1440, Number(estimatedMinutes) || 30)),
+        estimatedMinutes: Math.max(0, Math.min(1440, Number(estimatedMinutes) || 0)),
         locked,
-        xpValue: Math.max(0, Math.min(1000, Math.round(Number(xpValue) || 0))),
+        xpValue: Math.max(0, Math.min(1000, Math.round(numericXpValue))),
         targetAmount: hasTarget ? Math.max(1, Number(targetAmount) || 1) : undefined,
         currentAmount: hasTarget ? Math.max(0, Math.min(Number(targetAmount) || 1, Number(currentAmount) || 0)) : undefined,
         unit: hasTarget ? unit.trim().slice(0, 30) || 'units' : undefined,
@@ -279,7 +281,7 @@ export const TaskModal: React.FC<Props> = ({
                 min={5}
                 max={1440}
                 value={estimatedMinutes}
-                onChange={(e) => setEstimatedMinutes(Number(e.target.value))}
+                onChange={(e) => setEstimatedMinutes(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -295,7 +297,7 @@ export const TaskModal: React.FC<Props> = ({
                 value={xpValue}
                 onChange={(e) => {
                   setXpTouched(true);
-                  setXpValue(Number(e.target.value));
+                  setXpValue(e.target.value === '' ? '' : Number(e.target.value));
                 }}
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
