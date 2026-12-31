@@ -364,6 +364,16 @@ export default function App() {
         })}
       </nav>
 
+      {/* Persistent assistant entry point, positioned above mobile navigation. */}
+      <button
+        type="button"
+        aria-label="Plan my day with AI"
+        onClick={() => setAiOpen(true)}
+        className="md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-teal-900/20 ring-4 ring-white/80 dark:ring-[#0D1117]/80"
+      >
+        <Sparkles className="h-5 w-5" />
+      </button>
+
       {/* Modals & drawers */}
       <TaskModal
         open={taskModalOpen}
