@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Edit3, Minus, Pause, Play, Plus, Trash2, X } from 'lucide-react';
 import { calculateHabitStreak } from '../lib/logic';
-import { addDaysIso, getTodayIso } from '../data/seedData';
+import { getTodayIso } from '../data/seedData';
 import type { Category, Goal, GoalHorizon, Habit } from '../types/dayquest';
 
 interface Props {
@@ -43,17 +43,17 @@ export const GoalsView: React.FC<Props> = ({
   const [gDesc, setGDesc] = useState('');
   const [gCat, setGCat] = useState('personal');
   const [gHorizon, setGHorizon] = useState<GoalHorizon>('monthly');
-  const [gTarget, setGTarget] = useState(100);
-  const [gUnit, setGUnit] = useState('pages');
-  const [gDeadline, setGDeadline] = useState(addDaysIso(30));
+  const [gTarget, setGTarget] = useState<number | ''>('');
+  const [gUnit, setGUnit] = useState('');
+  const [gDeadline, setGDeadline] = useState('');
   const [gReligious, setGReligious] = useState(false);
   const [gXp, setGXp] = useState(50);
 
   // Habit form
   const [hTitle, setHTitle] = useState('');
   const [hCat, setHCat] = useState('personal');
-  const [hTarget, setHTarget] = useState(1);
-  const [hUnit, setHUnit] = useState('session');
+  const [hTarget, setHTarget] = useState<number | ''>('');
+  const [hUnit, setHUnit] = useState('');
   const [hGrace, setHGrace] = useState(1);
   const [hRequired, setHRequired] = useState(false);
   const [hPenalty, setHPenalty] = useState(0);
@@ -69,7 +69,7 @@ export const GoalsView: React.FC<Props> = ({
     setGDesc(goal?.description ?? '');
     setGCat(goal?.categoryId ?? 'personal');
     setGHorizon(goal?.horizon ?? 'monthly');
-    setGTarget(goal?.targetAmount ?? 1);
+    setGTarget(goal?.targetAmount ?? '');
     setGUnit(goal?.unit ?? '');
     setGDeadline(goal?.deadline ?? '');
     setGReligious(Boolean(goal?.isPrivateReligious));
@@ -442,8 +442,8 @@ export const GoalsView: React.FC<Props> = ({
                 </select>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <input type="number" min={1} value={gTarget} onChange={(e) => setGTarget(Number(e.target.value))} aria-label="Target amount" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
-                <input type="text" value={gUnit} onChange={(e) => setGUnit(e.target.value)} aria-label="Unit" placeholder="pages" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
+                <input type="number" min={1} value={gTarget} onChange={(e) => setGTarget(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Target amount" placeholder="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
+                <input type="text" value={gUnit} onChange={(e) => setGUnit(e.target.value)} aria-label="Unit" placeholder="Unit (e.g. pages)" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
                 <input type="number" min={0} disabled={gReligious} value={gXp} onChange={(e) => setGXp(Number(e.target.value))} aria-label="Points reward" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums disabled:opacity-50" />
               </div>
               <input type="date" value={gDeadline} onChange={(e) => setGDeadline(e.target.value)} aria-label="Deadline" className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
@@ -483,8 +483,8 @@ export const GoalsView: React.FC<Props> = ({
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <div className="grid grid-cols-3 gap-2">
-                <input type="number" min={1} value={hTarget} onChange={(e) => setHTarget(Number(e.target.value))} aria-label="Daily target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
-                <input type="text" value={hUnit} onChange={(e) => setHUnit(e.target.value)} aria-label="Unit" placeholder="pages" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
+                <input type="number" min={1} value={hTarget} onChange={(e) => setHTarget(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Daily target" placeholder="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
+                <input type="text" value={hUnit} onChange={(e) => setHUnit(e.target.value)} aria-label="Unit" placeholder="Unit (e.g. sessions)" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
                 <input type="number" min={0} max={7} value={hGrace} onChange={(e) => setHGrace(Number(e.target.value))} aria-label="Grace days" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
               </div>
               <p className="text-[11px] text-slate-500">Fields above: Daily target · Unit · Grace days before streak breaks</p>
