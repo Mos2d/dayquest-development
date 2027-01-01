@@ -33,6 +33,7 @@ import {
   shouldApplyMissedPenalty,
 } from '../lib/logic';
 import { applyFamilyMembership, replaceAccountData } from '../lib/syncPolicy';
+import { canLeaveFamily, canTransferOwnership } from '../lib/familyMembership';
 import {
   addDaysIso,
   createDefaultPreferences,
@@ -1445,6 +1446,103 @@ export function useDayQuestStore() {
     [firebaseUser, showToast, state.family, state.profile]
   );
 
+  const leaveFamily = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const family = state.family;
+    const profile = state.profile;
+    if (!family || !profile) return { ok: false, error: 'You are not currently in a family.' };
+    const permission = canLeaveFamily(family.members, profile.uid);
+    if (!permission.ok) return permission;
+
+    try {
+      if (firebaseUser && !profile.isDemoUser) {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'families', family.id, 'members', profile.uid));
+        batch.set(doc(db, 'users', profile.uid), { familyId: '', updatedAt: serverTimestamp() }, { merge: true });
+        await batch.commit();
+      }
+      setState((prev) => ({
+        ...prev,
+        family: null,
+        profile: prev.profile ? { ...prev.profile, familyId: '', updatedAt: new Date().toISOString() } : null,
+      }));
+      showToast('Left family', 'Your personal tasks and Points were kept.');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to leave the family right now.' };
+    }
+  }, [firebaseUser, showToast, state.family, state.profile]);
+
+  const transferFamilyOwnership = useCallback(async (targetUid: string): Promise<{ ok: boolean; error?: string }> => {
+    const family = state.family;
+    const profile = state.profile;
+    if (!family || !profile) return { ok: false, error: 'You are not currently in a family.' };
+    const permission = canTransferOwnership(family.members, profile.uid, targetUid);
+    if (!permission.ok) return permission;
+
+    try {
+      if (firebaseUser && !profile.isDemoUser) {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'families', family.id), { ownerId: targetUid, updatedAt: serverTimestamp() });
+        batch.update(doc(db, 'families', family.id, 'members', targetUid), { role: 'admin' });
+        batch.update(doc(db, 'families', family.id, 'members', profile.uid), { role: 'member' });
+        await batch.commit();
+      }
+      setState((prev) => ({
+        ...prev,
+        family: prev.family
+          ? {
+              ...prev.family,
+              ownerId: targetUid,
+              members: prev.family.members.map((member) =>
+                member.uid === targetUid ? { ...member, role: 'admin' as const } : member.uid === profile.uid ? { ...member, role: 'member' as const } : member
+              ),
+            }
+          : null,
+      }));
+      showToast('Ownership transferred', 'You can now leave the family if you wish.');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to transfer ownership right now.' };
+    }
+  }, [firebaseUser, showToast, state.family, state.profile]);
+
+  const deleteFamily = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const family = state.family;
+    const profile = state.profile;
+    if (!family || !profile) return { ok: false, error: 'You are not currently in a family.' };
+    if (family.ownerId !== profile.uid) return { ok: false, error: 'Only the family owner can delete this family.' };
+
+    try {
+      if (firebaseUser && !profile.isDemoUser) {
+        const refs = [
+          ...family.members.filter((member) => member.uid !== profile.uid).map((member) => doc(db, 'families', family.id, 'members', member.uid)),
+          ...family.sharedTasks.map((task) => doc(db, 'families', family.id, 'sharedTasks', task.id)),
+          ...family.challenges.map((challenge) => doc(db, 'families', family.id, 'challenges', challenge.id)),
+        ];
+        for (let index = 0; index < refs.length; index += 450) {
+          const batch = writeBatch(db);
+          refs.slice(index, index + 450).forEach((ref) => batch.delete(ref));
+          await batch.commit();
+        }
+        const finalBatch = writeBatch(db);
+        finalBatch.delete(doc(db, 'families', family.id, 'members', profile.uid));
+        finalBatch.delete(doc(db, 'familyInvites', family.inviteCode));
+        finalBatch.delete(doc(db, 'families', family.id));
+        finalBatch.set(doc(db, 'users', profile.uid), { familyId: '', updatedAt: serverTimestamp() }, { merge: true });
+        await finalBatch.commit();
+      }
+      setState((prev) => ({
+        ...prev,
+        family: null,
+        profile: prev.profile ? { ...prev.profile, familyId: '', updatedAt: new Date().toISOString() } : null,
+      }));
+      showToast('Family deleted', 'Your personal tasks and Points were kept.');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to delete the family right now.' };
+    }
+  }, [firebaseUser, showToast, state.family, state.profile]);
+
   const addSharedTask = useCallback(
     (title: string, listType: SharedFamilyTask['listType'], xpValue = 10, assignedTo?: string) => {
       setState((prev) => {
@@ -1728,6 +1826,9 @@ export function useDayQuestStore() {
     completeFocusSession,
     createFamily,
     joinFamilyByCode,
+    leaveFamily,
+    transferFamilyOwnership,
+    deleteFamily,
     addSharedTask,
     toggleSharedTask,
     deleteSharedTask,

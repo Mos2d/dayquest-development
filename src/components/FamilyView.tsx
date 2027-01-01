@@ -9,6 +9,9 @@ interface Props {
   family: FamilySpace | null;
   onCreateFamily: (name: string) => void;
   onJoinFamily: (code: string) => Promise<{ ok: boolean; error?: string }>;
+  onLeaveFamily: () => Promise<{ ok: boolean; error?: string }>;
+  onTransferOwnership: (targetUid: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteFamily: () => Promise<{ ok: boolean; error?: string }>;
   onAddSharedTask: (title: string, listType: SharedFamilyTask['listType'], xpValue?: number, assignedTo?: string) => void;
   onToggleSharedTask: (id: string) => void;
   onDeleteSharedTask: (id: string) => void;
@@ -28,6 +31,9 @@ export const FamilyView: React.FC<Props> = ({
   family,
   onCreateFamily,
   onJoinFamily,
+  onLeaveFamily,
+  onTransferOwnership,
+  onDeleteFamily,
   onAddSharedTask,
   onToggleSharedTask,
   onDeleteSharedTask,
@@ -41,6 +47,8 @@ export const FamilyView: React.FC<Props> = ({
   const [inviteInput, setInviteInput] = useState('');
   const [joinError, setJoinError] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [familyActionError, setFamilyActionError] = useState('');
+  const [transferTarget, setTransferTarget] = useState('');
 
   // Shared item form
   const [itemTitle, setItemTitle] = useState('');
@@ -71,6 +79,34 @@ export const FamilyView: React.FC<Props> = ({
         return vb - va;
       });
   }, [family, lbPeriod]);
+
+  const currentMember = family?.members.find((member) => member.uid === profile.uid);
+  const isFamilyAdmin = currentMember?.role === 'admin';
+  const isFamilyOwner = family?.ownerId === profile.uid;
+
+  const handleLeaveFamily = async () => {
+    setFamilyActionError('');
+    if (!window.confirm('Leave this family? Your personal tasks and Points will stay with you.')) return;
+    const result = await onLeaveFamily();
+    if (!result.ok) setFamilyActionError(result.error || 'Could not leave the family.');
+  };
+
+  const handleTransferOwnership = async () => {
+    setFamilyActionError('');
+    if (!transferTarget) return;
+    const target = family?.members.find((member) => member.uid === transferTarget);
+    if (!target || !window.confirm(`Transfer family ownership to ${target.displayName}?`)) return;
+    const result = await onTransferOwnership(transferTarget);
+    if (!result.ok) setFamilyActionError(result.error || 'Could not transfer ownership.');
+    else setTransferTarget('');
+  };
+
+  const handleDeleteFamily = async () => {
+    setFamilyActionError('');
+    if (!window.confirm('Delete this family permanently? Shared lists, challenges, invitations, and family membership will be removed. Your personal tasks and Points will stay.')) return;
+    const result = await onDeleteFamily();
+    if (!result.ok) setFamilyActionError(result.error || 'Could not delete the family.');
+  };
 
   if (!family) {
     return (
@@ -225,6 +261,40 @@ export const FamilyView: React.FC<Props> = ({
           </button>
         </div>
       </div>
+
+      <section aria-label="Family membership" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">Family membership</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Personal tasks and Points stay with your account.</p>
+          </div>
+          <button type="button" onClick={handleLeaveFamily} className="min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+            Leave family
+          </button>
+        </div>
+        {isFamilyAdmin && family.members.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+            <label htmlFor="transfer-family-owner" className="text-xs text-slate-600 dark:text-slate-300">Transfer ownership</label>
+            <select id="transfer-family-owner" value={transferTarget} onChange={(e) => setTransferTarget(e.target.value)} className="min-h-[40px] flex-1 min-w-[180px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-sm">
+              <option value="">Choose a member</option>
+              {family.members.filter((member) => member.uid !== profile.uid).map((member) => (
+                <option key={member.uid} value={member.uid}>{member.displayName}</option>
+              ))}
+            </select>
+            <button type="button" disabled={!transferTarget} onClick={handleTransferOwnership} className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white enabled:hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
+              Transfer
+            </button>
+          </div>
+        )}
+        {isFamilyOwner && (
+          <div className="border-t border-rose-100 dark:border-rose-900/40 pt-3">
+            <button type="button" onClick={handleDeleteFamily} className="min-h-[40px] rounded-xl border border-rose-300 dark:border-rose-800 px-3 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20">
+              Delete family
+            </button>
+          </div>
+        )}
+        {familyActionError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{familyActionError}</p>}
+      </section>
 
       {/* Tabs */}
       <div role="tablist" aria-label="Family sections" className="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 overflow-x-auto max-w-full">

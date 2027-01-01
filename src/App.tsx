@@ -333,6 +333,9 @@ export default function App() {
               family={store.family}
               onCreateFamily={store.createFamily}
               onJoinFamily={store.joinFamilyByCode}
+              onLeaveFamily={store.leaveFamily}
+              onTransferOwnership={store.transferFamilyOwnership}
+              onDeleteFamily={store.deleteFamily}
               onAddSharedTask={store.addSharedTask}
               onToggleSharedTask={store.toggleSharedTask}
               onDeleteSharedTask={store.deleteSharedTask}
