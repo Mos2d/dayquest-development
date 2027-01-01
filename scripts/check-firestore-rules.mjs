@@ -8,6 +8,8 @@ const requiredChecks = [
   ['private user ownership', 'function isOwner(userId)'],
   ['family membership gate', 'function isFamilyMember(familyId)'],
   ['admin gate', 'function isFamilyAdmin(familyId)'],
+  ['ownership transfer gate', 'getAfter(/databases/$(database)/documents/families/$(familyId)/members/$(incoming().ownerId)).data.role == \'admin\''],
+  ['owner-only family deletion', 'existing().ownerId == request.auth.uid'],
 ];
 
 const missing = requiredChecks.filter(([, marker]) => !rules.includes(marker));

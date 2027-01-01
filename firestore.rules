@@ -431,11 +431,17 @@ service cloud.firestore {
         isValidId(familyId) &&
         isFamilyAdmin(familyId) &&
         isValidFamily(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'inviteCode', 'updatedAt']);
-      allow delete: if isFamilyAdmin(familyId) && isValidId(familyId);
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'inviteCode', 'ownerId', 'updatedAt']) &&
+        (
+          incoming().ownerId == existing().ownerId ||
+          (
+            isValidId(incoming().ownerId) &&
+            getAfter(/databases/$(database)/documents/families/$(familyId)/members/$(incoming().ownerId)).data.role == 'admin'
+          )
+        );
+      allow delete: if isFamilyAdmin(familyId) && existing().ownerId == request.auth.uid && isValidId(familyId);
 
       // Family members subcollection (Master Gate source of truth)
       match /members/{memberId} {
