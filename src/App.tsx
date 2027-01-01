@@ -256,6 +256,11 @@ export default function App() {
 
         {/* Scrollable main workspace */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+          {store.syncMessage && (
+            <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+              {store.syncMessage}
+            </div>
+          )}
           {activeTab === 'today' && (
             <TodayView
               profile={store.profile}

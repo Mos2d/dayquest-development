@@ -6,8 +6,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  limit,
-  query,
   serverTimestamp,
   setDoc,
   writeBatch,
@@ -34,6 +32,7 @@ import {
   computeTaskXpDelta,
   shouldApplyMissedPenalty,
 } from '../lib/logic';
+import { applyFamilyMembership, replaceAccountData } from '../lib/syncPolicy';
 import {
   addDaysIso,
   createDefaultPreferences,
@@ -161,6 +160,81 @@ function isInQuietHours(prefs: UserPreferences): boolean {
   return cur >= s || cur < e;
 }
 
+function asIsoDate(value: unknown): string {
+  if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  return typeof value === 'string' ? value : new Date().toISOString();
+}
+
+async function loadFamilyFromCloud(familyId: string): Promise<FamilySpace | null> {
+  const familySnap = await getDoc(doc(db, 'families', familyId));
+  if (!familySnap.exists()) return null;
+
+  const familyData = familySnap.data();
+  const [membersSnap, tasksSnap, challengesSnap] = await Promise.all([
+    getDocs(collection(db, 'families', familyId, 'members')),
+    getDocs(collection(db, 'families', familyId, 'sharedTasks')),
+    getDocs(collection(db, 'families', familyId, 'challenges')),
+  ]);
+
+  const members = membersSnap.docs.map((memberDoc) => {
+    const member = memberDoc.data();
+    return {
+      uid: memberDoc.id,
+      role: member.role === 'admin' ? 'admin' as const : 'member' as const,
+      displayName: String(member.displayName || 'Family member'),
+      avatarId: String(member.avatarId || 'initials'),
+      avatarColor: String(member.avatarColor || '#0F766E'),
+      level: Number(member.level || 1),
+      totalXp: Number(member.totalXp || 0),
+      weeklyXp: Number(member.weeklyXp || 0),
+      monthlyXp: Number(member.monthlyXp || 0),
+      selectedTitle: String(member.selectedTitle || 'Member'),
+      optOutLeaderboard: Boolean(member.optOutLeaderboard),
+      completedTasksCount: Number(member.completedTasksCount || 0),
+      focusMinutes: Number(member.focusMinutes || 0),
+      joinedAt: asIsoDate(member.joinedAt),
+    };
+  });
+
+  const sharedTasks = tasksSnap.docs.map((taskDoc) => {
+    const task = taskDoc.data();
+    return {
+      id: taskDoc.id,
+      familyId,
+      createdBy: String(task.createdBy || ''),
+      assignedTo: task.assignedTo ? String(task.assignedTo) : undefined,
+      title: String(task.title || ''),
+      listType: (task.listType || 'task') as SharedFamilyTask['listType'],
+      status: task.status === 'done' ? 'done' as const : 'todo' as const,
+      xpValue: Number(task.xpValue || 0),
+      dueDate: task.dueDate ? String(task.dueDate) : undefined,
+      createdAt: asIsoDate(task.createdAt),
+      updatedAt: asIsoDate(task.updatedAt),
+    };
+  });
+
+  const challenges = challengesSnap.docs.map((challengeDoc) => ({
+    ...(challengeDoc.data() as Omit<FamilyChallenge, 'id'>),
+    id: challengeDoc.id,
+    familyId,
+  }));
+
+  return {
+    id: familyId,
+    ownerId: String(familyData.ownerId || ''),
+    name: String(familyData.name || 'Family space'),
+    inviteCode: String(familyData.inviteCode || ''),
+    rules: { ...DEFAULT_FAMILY_RULES },
+    members,
+    sharedTasks,
+    challenges,
+    activity: [],
+    createdAt: asIsoDate(familyData.createdAt),
+  };
+}
+
 export function playFocusChime() {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -245,10 +319,11 @@ export function useDayQuestStore() {
           // created yet. Previously this guard left signed-in users viewing stale
           // local demo data whenever their profile document was missing.
           const remote = snap.exists() ? (snap.data() as Partial<UserProfile>) : {};
-          // Load remote tasks & goals bounded by limit(100) for free-tier quota efficiency
+          // Load the complete authorized task and goal collections. A hard client-side
+          // limit made older tasks disappear and look like a sync problem.
           const [tasksSnap, goalsSnap] = await Promise.all([
-            getDocs(query(collection(db, 'users', user.uid, 'tasks'), limit(100))),
-            getDocs(query(collection(db, 'users', user.uid, 'goals'), limit(50))),
+            getDocs(collection(db, 'users', user.uid, 'tasks')),
+            getDocs(collection(db, 'users', user.uid, 'goals')),
           ]);
             const remoteTasks: Task[] = tasksSnap.docs.map((d) => {
               const dt = d.data();
@@ -304,6 +379,7 @@ export function useDayQuestStore() {
               };
             });
 
+          const cloudFamily = remote.familyId ? await loadFamilyFromCloud(remote.familyId) : null;
           setState((prev) => ({
             ...prev,
             profile: {
@@ -315,12 +391,37 @@ export function useDayQuestStore() {
               onboarded: true,
             },
             // An authenticated account must never display local demo records.
-            tasks: remoteTasks,
-            goals: remoteGoals,
+            ...replaceAccountData({ tasks: remoteTasks, goals: remoteGoals, family: cloudFamily }),
           }));
-        } catch {
-          // Remain usable locally if offline or rules reject initial fetch
+          setSyncMessage('');
+        } catch (error) {
+          // Never present another account's/demo records as if they were synced.
+          setState((prev) => ({
+            ...prev,
+            profile: {
+              ...(prev.profile || createDemoProfile(user.uid, user.displayName || 'Friend')),
+              uid: user.uid,
+              email: user.email || undefined,
+              isDemoUser: false,
+              onboarded: true,
+            },
+            tasks: [],
+            goals: [],
+            family: null,
+          }));
+          setSyncMessage('Cloud data could not be loaded. Local data is hidden until sync recovers.');
         }
+      } else {
+        setState((prev) => ({
+          ...prev,
+          profile: null,
+          tasks: [],
+          goals: [],
+          habits: [],
+          focusSessions: [],
+          xpTransactions: [],
+          family: null,
+        }));
       }
     });
     return unsub;
@@ -668,7 +769,16 @@ export function useDayQuestStore() {
     } catch {
       // ignore
     }
-    setState((prev) => ({ ...prev, profile: null }));
+    setState((prev) => ({
+      ...prev,
+      profile: null,
+      tasks: [],
+      goals: [],
+      habits: [],
+      focusSessions: [],
+      xpTransactions: [],
+      family: null,
+    }));
   }, [firebaseUser]);
 
   const updateProfile = useCallback(
@@ -1268,6 +1378,10 @@ export function useDayQuestStore() {
             active: true,
             createdAt: serverTimestamp(),
           });
+          batch.set(doc(db, 'users', firebaseUser.uid), {
+            familyId,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
           await batch.commit();
         } catch {
           setSyncMessage('Family created locally — cloud sync pending.');
@@ -1305,6 +1419,20 @@ export function useDayQuestStore() {
             optOutLeaderboard: state.profile.optOutLeaderboard,
             inviteCode: code,
             joinedAt: serverTimestamp(),
+          });
+          await setDoc(doc(db, 'users', firebaseUser.uid), {
+            familyId: inv.familyId,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+          const joinedFamily = await loadFamilyFromCloud(inv.familyId);
+          setState((prev) => {
+            if (!prev.profile) return prev;
+            const joined = applyFamilyMembership(prev.profile, inv.familyId, joinedFamily);
+            return {
+              ...prev,
+              profile: { ...joined.profile, updatedAt: new Date().toISOString() },
+              family: joined.family,
+            };
           });
           showToast(`Joined ${inv.familyName}`);
           return { ok: true };
