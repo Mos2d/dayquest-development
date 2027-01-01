@@ -241,13 +241,15 @@ export function useDayQuestStore() {
         try {
           const userDocRef = doc(db, 'users', user.uid);
           const snap = await getDoc(userDocRef);
-          if (snap.exists()) {
-            const remote = snap.data() as Partial<UserProfile>;
-            // Load remote tasks & goals bounded by limit(100) for free-tier quota efficiency
-            const [tasksSnap, goalsSnap] = await Promise.all([
-              getDocs(query(collection(db, 'users', user.uid, 'tasks'), limit(100))),
-              getDocs(query(collection(db, 'users', user.uid, 'goals'), limit(50))),
-            ]);
+          // Always load tasks and goals, even when a profile document has not been
+          // created yet. Previously this guard left signed-in users viewing stale
+          // local demo data whenever their profile document was missing.
+          const remote = snap.exists() ? (snap.data() as Partial<UserProfile>) : {};
+          // Load remote tasks & goals bounded by limit(100) for free-tier quota efficiency
+          const [tasksSnap, goalsSnap] = await Promise.all([
+            getDocs(query(collection(db, 'users', user.uid, 'tasks'), limit(100))),
+            getDocs(query(collection(db, 'users', user.uid, 'goals'), limit(50))),
+          ]);
             const remoteTasks: Task[] = tasksSnap.docs.map((d) => {
               const dt = d.data();
               return {
@@ -302,20 +304,20 @@ export function useDayQuestStore() {
               };
             });
 
-            setState((prev) => ({
-              ...prev,
-              profile: {
-                ...(prev.profile ?? createDemoProfile(user.uid, user.displayName || 'Friend')),
-                ...remote,
-                uid: user.uid,
-                email: user.email || undefined,
-                isDemoUser: false,
-                onboarded: true,
-              },
-              tasks: remoteTasks.length > 0 ? remoteTasks : prev.tasks.filter((t) => !t.isDemo),
-              goals: remoteGoals.length > 0 ? remoteGoals : prev.goals.filter((g) => !g.isDemo),
-            }));
-          }
+          setState((prev) => ({
+            ...prev,
+            profile: {
+              ...(prev.profile ?? createDemoProfile(user.uid, user.displayName || 'Friend')),
+              ...remote,
+              uid: user.uid,
+              email: user.email || undefined,
+              isDemoUser: false,
+              onboarded: true,
+            },
+            // An authenticated account must never display local demo records.
+            tasks: remoteTasks,
+            goals: remoteGoals,
+          }));
         } catch {
           // Remain usable locally if offline or rules reject initial fetch
         }
