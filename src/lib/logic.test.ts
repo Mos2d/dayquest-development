@@ -186,3 +186,16 @@ test('generateIcsCalendar emits valid VCALENDAR with VEVENT entries', () => {
   assert.ok(ics.includes('SUMMARY:Grocery Run'));
   assert.ok(ics.includes('END:VCALENDAR'));
 });
+import { sortAnytime } from './taskOrder';
+
+test('Today includes legacy priorities once and never sorts scheduled blocks into anytime', () => {
+  const tasks = [
+    { id: 'a', title: 'Zoo', priority: 'urgent', isTopThree: true },
+    { id: 'b', title: 'Art', priority: 'low' },
+    { id: 'c', startTime: '10:00', isTopThree: true },
+  ] as Task[];
+  assert.deepEqual(sortAnytime(tasks, 'custom', ['c', 'b']), [tasks[1], tasks[0]]);
+  assert.deepEqual(sortAnytime(tasks, 'priority', ['b']), tasks.slice(0, 2));
+  assert.deepEqual(sortAnytime(tasks, 'title', []), [tasks[1], tasks[0]]);
+  assert.equal(tasks[2].startTime, '10:00');
+});

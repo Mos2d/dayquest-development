@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { suggestTaskXp } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import type { Category, Goal, RecurrenceType, Subtask, Task, TaskPriority } from '../types/dayquest';
@@ -51,7 +51,6 @@ export const TaskModal: React.FC<Props> = ({
   const [unit, setUnit] = useState('pages');
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubtask, setNewSubtask] = useState('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -79,7 +78,6 @@ export const TaskModal: React.FC<Props> = ({
       setCurrentAmount(editingTask.currentAmount || 0);
       setUnit(editingTask.unit || 'pages');
       setSubtasks(editingTask.subtasks || []);
-      setShowAdvanced(true);
     } else {
       setTitle('');
       setCategoryId('personal');
@@ -103,7 +101,6 @@ export const TaskModal: React.FC<Props> = ({
       setCurrentAmount(0);
       setUnit('pages');
       setSubtasks([]);
-      setShowAdvanced(false);
     }
     setNewSubtask('');
     setError('');
@@ -126,6 +123,19 @@ export const TaskModal: React.FC<Props> = ({
     }
   }, [suggestion.xp, xpTouched, open, editingTask]);
 
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const previousRootOverflow = root.style.overflow;
+    const previousOverflow = document.body.style.overflow;
+    root.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const handleAddSubtask = () => {
@@ -140,6 +150,7 @@ export const TaskModal: React.FC<Props> = ({
     const trimmed = title.trim();
     if (!trimmed) {
       setError('Please enter a task title.');
+      document.getElementById('task-title')?.focus();
       return;
     }
     onSave(
@@ -172,12 +183,13 @@ export const TaskModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none">
       <div
         role="dialog"
+        onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
         aria-modal="true"
         aria-label={editingTask ? 'Edit task' : 'Add task'}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -196,7 +208,7 @@ export const TaskModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label htmlFor="task-title" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="task-title" className="sr-only">
               What do you need to do?
             </label>
             <input
@@ -208,14 +220,51 @@ export const TaskModal: React.FC<Props> = ({
                 setTitle(e.target.value);
                 setError('');
               }}
-              placeholder="e.g., Read 20 pages, Memorize 2 pages, Buy groceries"
+              placeholder="Task title"
               maxLength={140}
-              className="w-full min-h-[46px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-12 bg-transparent text-xl font-semibold focus:outline-teal-600"
             />
             {error && <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Date
+              </label>
+              <input
+                id="task-date"
+                type="date"
+                disabled={isInbox}
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
+              />
+            </div>
+            <div>
+              <label htmlFor="task-priority" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Priority
+              </label>
+              <select
+                id="task-priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+          </div>
+
+          <details className="group space-y-4">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl bg-teal-50 px-4 text-sm font-medium text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
+              {startTime || 'Time, notes & more'} · {visibility === 'family' ? 'Family' : 'Private'}
+              <ChevronDown className="size-4 group-open:rotate-180" />
+            </summary>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="task-category" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Category
@@ -238,38 +287,6 @@ export const TaskModal: React.FC<Props> = ({
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label htmlFor="task-priority" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Priority
-              </label>
-              <select
-                id="task-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Date
-              </label>
-              <input
-                id="task-date"
-                type="date"
-                disabled={isInbox}
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
-              />
             </div>
             <div>
               <label htmlFor="task-duration" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -308,10 +325,6 @@ export const TaskModal: React.FC<Props> = ({
 
           <div className="flex flex-wrap gap-4 pt-1 text-sm">
             <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <input type="checkbox" checked={isTopThree} onChange={(e) => setIsTopThree(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
-              <span>Top 3 today</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
               <input type="checkbox" checked={isInbox} onChange={(e) => setIsInbox(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
               <span>Save to Inbox</span>
             </label>
@@ -329,18 +342,6 @@ export const TaskModal: React.FC<Props> = ({
             </label>
           </div>
 
-          {/* Progressive disclosure for advanced options */}
-          <button
-            type="button"
-            onClick={() => setShowAdvanced((v) => !v)}
-            className="w-full flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-          >
-            <span>More options (time slot, progress target, checklist, repeat)</span>
-            {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-
-          {showAdvanced && (
-            <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="task-start" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -505,10 +506,9 @@ export const TaskModal: React.FC<Props> = ({
                   <span>{visibility === 'family' ? 'Shared with family' : 'Only me'}</span>
                 </label>
               </div>
-            </div>
-          )}
+          </details>
 
-          <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
             {editingTask && onDelete ? (
               <button
                 type="button"
