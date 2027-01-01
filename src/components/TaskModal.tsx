@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
-import { suggestTaskXp } from '../lib/logic';
+import { nextMinute } from './DayPlanner';
+import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
-import type { Category, Goal, RecurrenceType, Subtask, Task, TaskPriority } from '../types/dayquest';
+import type { UserPreferences, Category, Goal, RecurrenceType, Subtask, Task, TaskPriority } from '../types/dayquest';
 import { makeSafeId } from '../lib/firebase';
 
 interface Props {
+  tasks: Task[];
+  preferences: UserPreferences;
   open: boolean;
   onClose: () => void;
   editingTask: Task | null;
@@ -18,6 +21,7 @@ interface Props {
 }
 
 export const TaskModal: React.FC<Props> = ({
+  tasks, preferences,
   open,
   onClose,
   editingTask,
@@ -32,6 +36,7 @@ export const TaskModal: React.FC<Props> = ({
   const [categoryId, setCategoryId] = useState('personal');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState(defaultDate ?? getTodayIso());
+  const [mode, setMode] = useState("Anytime");
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | ''>(30);
@@ -103,6 +108,7 @@ export const TaskModal: React.FC<Props> = ({
       setSubtasks([]);
     }
     setNewSubtask('');
+    setMode(editingTask?.startTime ? "Fixed time" : "Anytime");
     setError('');
   }, [defaultDate, defaultVisibility, editingTask, open]);
 
@@ -145,12 +151,29 @@ export const TaskModal: React.FC<Props> = ({
     setNewSubtask('');
   };
 
+  const slot = mode === 'Find a time' && !isInbox && dueDate >= getTodayIso()
+    ? buildRulesBasedPlan({
+        tasks: [...tasks.filter(t => t.id !== editingTask?.id && t.startTime),
+          { id: 'draft', dueDate, estimatedMinutes: numericEstimatedMinutes, priority, title, status: 'todo' } as Task],
+        todayDate: dueDate, earliest: dueDate === getTodayIso() ? nextMinute() : 0,
+        availabilityStart: preferences.availabilityStart, availabilityEnd: preferences.availabilityEnd,
+        breakMinutes: preferences.planningBreak,
+      }).suggestedTasks[0] : undefined;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) {
       setError('Please enter a task title.');
       document.getElementById('task-title')?.focus();
+      return;
+    }
+    if (!isInbox && mode === 'Find a time' && !slot) {
+      setError('No available slot. Try another date or Anytime.');
+      return;
+    }
+    if (!isInbox && mode === 'Fixed time' && (!dueDate || !startTime || (endTime && endTime <= startTime))) {
+      setError('Choose a date and start time. End must be later than start.');
       return;
     }
     onSave(
@@ -161,10 +184,10 @@ export const TaskModal: React.FC<Props> = ({
         priority,
         status: editingTask ? editingTask.status : hasTarget && currentAmount > 0 ? 'in_progress' : 'todo',
         dueDate: isInbox ? '' : dueDate,
-        startTime: isInbox ? '' : startTime,
-        endTime: isInbox ? '' : endTime,
+        startTime: isInbox || mode === 'Anytime' ? '' : slot?.startTime ?? startTime,
+        endTime: isInbox || mode === 'Anytime' ? '' : slot?.endTime ?? endTime,
         estimatedMinutes: Math.max(0, Math.min(1440, Number(estimatedMinutes) || 0)),
-        locked,
+        locked: !isInbox && mode !== 'Anytime' && locked,
         xpValue: Math.max(0, Math.min(1000, Math.round(numericXpValue))),
         targetAmount: hasTarget ? Math.max(1, Number(targetAmount) || 1) : undefined,
         currentAmount: hasTarget ? Math.max(0, Math.min(Number(targetAmount) || 1, Number(currentAmount) || 0)) : undefined,
@@ -259,9 +282,54 @@ export const TaskModal: React.FC<Props> = ({
             </div>
           </div>
 
+          {!isInbox && <>
+            <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              {['Anytime','Find a time','Fixed time'].map(option =>
+                <button key={option} type="button" aria-pressed={mode === option}
+                  className="min-h-11 flex-1 rounded-lg text-xs font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
+                  onClick={()=>{ setMode(option); setLocked(option === 'Fixed time'); setError(''); }}>{option}</button>)}
+            </div>
+            {mode === 'Find a time' && <label className="flex items-center justify-between text-sm">
+              How many minutes do you need?
+              <input type="number" min={5} max={1440} required value={estimatedMinutes}
+                onChange={e=>{ setEstimatedMinutes(e.target.value === '' ? '' : Number(e.target.value)); setError(''); }}
+                className="min-h-11 w-24 rounded-xl border bg-transparent px-3"/>
+            </label>}
+            {mode === 'Find a time' && <p role="status" className="text-sm">{slot
+              ? slot.startTime + ' – ' + slot.endTime + ' · Fits your available hours'
+              : 'No free slot. Try another date or Anytime.'}</p>}
+            {mode === 'Fixed time' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="task-start" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    Start time
+                  </label>
+                  <input
+                    id="task-start"
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="task-end" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    End time
+                  </label>
+                  <input
+                    id="task-end"
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+            )}
+          </>}
           <details className="group space-y-4">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl bg-teal-50 px-4 text-sm font-medium text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
-              {startTime || 'Time, notes & more'} · {visibility === 'family' ? 'Family' : 'Private'}
+              {'Duration, notes & more'} · {visibility === 'family' ? 'Family' : 'Private'}
               <ChevronDown className="size-4 group-open:rotate-180" />
             </summary>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -288,7 +356,7 @@ export const TaskModal: React.FC<Props> = ({
                 ))}
               </select>
             </div>
-            <div>
+            {(mode !== 'Find a time' || isInbox) && <div>
               <label htmlFor="task-duration" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Minutes
               </label>
@@ -301,7 +369,7 @@ export const TaskModal: React.FC<Props> = ({
                 onChange={(e) => setEstimatedMinutes(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
-            </div>
+            </div>}
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="task-xp" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Points
@@ -341,33 +409,6 @@ export const TaskModal: React.FC<Props> = ({
               <span>Only me (no Points)</span>
             </label>
           </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="task-start" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Start time
-                  </label>
-                  <input
-                    id="task-start"
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="task-end" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    End time
-                  </label>
-                  <input
-                    id="task-end"
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
-                  />
-                </div>
-              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

@@ -6,6 +6,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   writeBatch,
@@ -175,8 +177,8 @@ async function loadFamilyFromCloud(familyId: string): Promise<FamilySpace | null
   const familyData = familySnap.data();
   const [membersSnap, tasksSnap, challengesSnap] = await Promise.all([
     getDocs(collection(db, 'families', familyId, 'members')),
-    getDocs(collection(db, 'families', familyId, 'sharedTasks')),
-    getDocs(collection(db, 'families', familyId, 'challenges')),
+    getDocs(query(collection(db, 'families', familyId, 'sharedTasks'), where('familyId', '==', familyId))),
+    getDocs(query(collection(db, 'families', familyId, 'challenges'), where('familyId', '==', familyId))),
   ]);
 
   const members = membersSnap.docs.map((memberDoc) => {
@@ -323,8 +325,8 @@ export function useDayQuestStore() {
           // Load the complete authorized task and goal collections. A hard client-side
           // limit made older tasks disappear and look like a sync problem.
           const [tasksSnap, goalsSnap] = await Promise.all([
-            getDocs(collection(db, 'users', user.uid, 'tasks')),
-            getDocs(collection(db, 'users', user.uid, 'goals')),
+            getDocs(query(collection(db, 'users', user.uid, 'tasks'), where('ownerId', '==', user.uid))),
+            getDocs(query(collection(db, 'users', user.uid, 'goals'), where('ownerId', '==', user.uid))),
           ]);
             const remoteTasks: Task[] = tasksSnap.docs.map((d) => {
               const dt = d.data();
@@ -413,7 +415,7 @@ export function useDayQuestStore() {
           setSyncMessage('Cloud data could not be loaded. Local data is hidden until sync recovers.');
         }
       } else {
-        setState((prev) => ({
+        setState((prev) => prev.profile?.isDemoUser ? prev : ({
           ...prev,
           profile: null,
           tasks: [],
@@ -466,7 +468,7 @@ export function useDayQuestStore() {
 
   // Sync a single task to Firestore if signed in with a real Firebase user
   const syncTaskToCloud = useCallback(
-    async (task: Task) => {
+    async (task: Task, creating = false) => {
       if (!firebaseUser || state.profile?.isDemoUser) return;
       const path = `users/${firebaseUser.uid}/tasks/${task.id}`;
       try {
@@ -495,7 +497,7 @@ export function useDayQuestStore() {
             isInbox: Boolean(task.isInbox),
             isTopThree: Boolean(task.isTopThree),
             isPrivateReligious: Boolean(task.isPrivateReligious),
-            createdAt: serverTimestamp(),
+            ...(creating ? { createdAt: serverTimestamp() } : {}),
             updatedAt: serverTimestamp(),
           },
           { merge: true }
@@ -830,7 +832,7 @@ export function useDayQuestStore() {
         updatedAt: now,
       };
       setState((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
-      syncTaskToCloud(newTask);
+      syncTaskToCloud(newTask, true);
       showToast('Task added', newTask.title);
       return newTask;
     },
@@ -1037,7 +1039,7 @@ export function useDayQuestStore() {
         updatedAt: now,
       }));
       setState((prev) => ({ ...prev, tasks: [...created, ...prev.tasks] }));
-      created.forEach((t) => syncTaskToCloud(t));
+      created.forEach((t) => syncTaskToCloud(t, true));
       showToast(`Added ${created.length} planned ${created.length === 1 ? 'task' : 'tasks'}`);
     },
     [showToast, state.profile?.uid, syncTaskToCloud]

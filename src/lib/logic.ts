@@ -213,77 +213,67 @@ export function buildRulesBasedPlan(params: {
   availabilityStart: string;
   availabilityEnd: string;
   breakMinutes?: number;
-}): { summary: string; conflicts: string[]; suggestedTasks: AiSuggestedTask[] } {
-  const { tasks, todayDate, availabilityStart, availabilityEnd, breakMinutes = 10 } = params;
-  const startMin = parseTimeToMinutes(availabilityStart) ?? 8 * 60;
-  const endMin = parseTimeToMinutes(availabilityEnd) ?? 21 * 60 + 30;
-
-  const existingConflicts = detectScheduleConflicts(tasks).map(
-    (c) => `Overlap on ${c.date} (${c.overlapWindow}): "${c.taskATitle}" and "${c.taskBTitle}"`
-  );
-
-  // Build occupied intervals for today
-  const occupied: Array<[number, number]> = [];
-  for (const t of tasks) {
-    if (t.dueDate === todayDate && t.startTime && t.status !== 'done' && t.status !== 'archived') {
-      const s = parseTimeToMinutes(t.startTime);
-      if (s !== null) {
-        const e = parseTimeToMinutes(t.endTime) ?? s + Math.max(15, t.estimatedMinutes || 30);
-        occupied.push([s, e + breakMinutes]);
-      }
+  earliest?: number;
+  edits?: Record<string, string>;
+  skipped?: Set<string>;
+}) {
+  const { tasks, todayDate, breakMinutes = 10, edits = {}, skipped } = params;
+  const start = parseTimeToMinutes(params.availabilityStart);
+  const end = parseTimeToMinutes(params.availabilityEnd);
+  const from = Math.max(start ?? 0, params.earliest ?? 0);
+  const active = tasks.filter(t => !t.isInbox && t.status !== 'done' && t.status !== 'archived');
+  const date = new Date(todayDate + 'T12:00:00');
+  const fixed = active.filter(t => {
+    if (!t.startTime || !t.dueDate || t.dueDate > todayDate) return false;
+    if (t.dueDate === todayDate || t.recurrence === 'daily') return true;
+    const original = new Date(t.dueDate + 'T12:00:00');
+    if (t.recurrence === 'weekly') return original.getDay() === date.getDay();
+    if (t.recurrence === 'monthly') return original.getDate() === date.getDate();
+    return t.recurrence === 'custom' && t.recurrenceDays?.includes(date.getDay());
+  }).map(t => ({ ...t, dueDate: todayDate }));
+  const conflicts = detectScheduleConflicts(fixed).map(c =>
+    c.taskATitle + ' overlaps ' + c.taskBTitle + ' at ' + c.overlapWindow);
+  const occupied = fixed.map(t => {
+    const s = parseTimeToMinutes(t.startTime) ?? 0;
+    const e = parseTimeToMinutes(t.endTime);
+    return { s, e: e && e > s ? e : s + (t.estimatedMinutes || 30), title: t.title };
+  });
+  const rank: Record<TaskPriority, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+  const candidates = active.filter(t => !t.locked && !t.startTime && t.dueDate && t.dueDate <= todayDate)
+    .sort((a,b) => a.dueDate.localeCompare(b.dueDate) || rank[a.priority] - rank[b.priority] || a.id.localeCompare(b.id));
+  const suggestedTasks: (AiSuggestedTask & { id: string })[] = [];
+  const errors: Record<string,string> = {};
+  const invalid = start === null || end === null || start >= end;
+  // Reserve manual choices first, then fill gaps. A long task must not block smaller ones.
+  for (const t of [...candidates].sort((a,b) => Number(b.id in edits) - Number(a.id in edits))) {
+    if (skipped?.has(t.id) || invalid) continue;
+    const duration = Math.max(1, Math.ceil(t.estimatedMinutes || 30));
+    const manual = Object.hasOwn(edits, t.id);
+    let s = manual ? parseTimeToMinutes(edits[t.id]) : from;
+    if (s === null || s < from) {
+      errors[t.id] = 'Choose a start within your remaining hours.';
+      continue;
     }
-  }
-  occupied.sort((a, b) => a[0] - b[0]);
-
-  const priRank: Record<TaskPriority, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
-  const candidates = tasks
-    .filter((t) => t.status !== 'done' && t.status !== 'archived' && !t.startTime && (!t.dueDate || t.dueDate <= todayDate))
-    .sort((a, b) => priRank[a.priority] - priRank[b.priority])
-    .slice(0, 6);
-
-  const suggestedTasks: AiSuggestedTask[] = [];
-  let cursor = startMin;
-
-  for (const t of candidates) {
-    const duration = Math.max(15, Math.min(120, t.estimatedMinutes || 30));
-    let placed = false;
-    while (cursor + duration <= endMin) {
-      const clash = occupied.find(([os, oe]) => cursor < oe && cursor + duration > os);
-      if (!clash) {
-        occupied.push([cursor, cursor + duration + breakMinutes]);
-        occupied.sort((a, b) => a[0] - b[0]);
-        suggestedTasks.push({
-          title: t.title,
-          categoryId: t.categoryId,
-          priority: t.priority,
-          dueDate: todayDate,
-          startTime: formatMinutesToTime(cursor),
-          endTime: formatMinutesToTime(cursor + duration),
-          estimatedMinutes: duration,
-          xpValue: t.xpValue,
-          xpReason: 'Kept existing task XP estimate',
-          subtasks: [],
-        });
-        cursor += duration + breakMinutes;
-        placed = true;
+    for (const block of occupied.sort((a,b) => a.s - b.s)) {
+      if (s + duration + breakMinutes <= block.s || s >= block.e + breakMinutes) continue;
+      if (manual) {
+        errors[t.id] = 'Conflicts with ' + block.title + ' or its break.';
         break;
-      } else {
-        cursor = clash[1];
       }
+      s = block.e + breakMinutes;
     }
-    if (!placed) {
-      existingConflicts.push(`"${t.title}" did not fit into today's remaining availability.`);
+    if (errors[t.id]) continue;
+    if (s + duration > end) {
+      if (manual) errors[t.id] = 'Ends after your available hours.';
+      continue;
     }
+    occupied.push({ s, e: s + duration, title: t.title });
+    suggestedTasks.push({ id: t.id, title: t.title, categoryId: t.categoryId, priority: t.priority,
+      dueDate: todayDate, startTime: formatMinutesToTime(s), endTime: formatMinutesToTime(s + duration),
+      estimatedMinutes: duration, xpValue: t.xpValue, xpReason: 'Existing task', subtasks: [] });
   }
-
-  return {
-    summary:
-      suggestedTasks.length > 0
-        ? `Built-in planner arranged ${suggestedTasks.length} priority ${suggestedTasks.length === 1 ? 'task' : 'tasks'} with ${breakMinutes}-minute breaks between ${availabilityStart} and ${availabilityEnd}.`
-        : 'All your priority tasks are already scheduled or completed for today. Enjoy your open time!',
-    conflicts: existingConflicts,
-    suggestedTasks,
-  };
+  return { candidates, fixed, conflicts, errors, invalid, suggestedTasks,
+    summary: suggestedTasks.length + ' of ' + candidates.length + ' tasks fit' };
 }
 
 /**

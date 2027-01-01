@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-react';
-import { buildRulesBasedPlan, formatTimeDisplay } from '../lib/logic';
+import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
 import type { AiPlanResponse, AiSuggestedTask, Task, UserPreferences } from '../types/dayquest';
 
 interface Props {
+  onPlan: () => void;
   open: boolean;
   onClose: () => void;
   tasks: Task[];
@@ -25,6 +26,7 @@ const SHORTCUTS = [
 export const AiAssistantModal: React.FC<Props> = ({
   open,
   onClose,
+  onPlan,
   tasks,
   preferences,
   onApplyTasks,
@@ -52,19 +54,7 @@ export const AiAssistantModal: React.FC<Props> = ({
       status: t.status,
     }));
 
-  const runRulesFallback = () => {
-    setError('');
-    const plan = buildRulesBasedPlan({
-      tasks: tasks.filter((t) => !t.isPrivateReligious),
-      todayDate: today,
-      availabilityStart: preferences.availabilityStart,
-      availabilityEnd: preferences.availabilityEnd,
-      breakMinutes: 10,
-    });
-    const res: AiPlanResponse = { ...plan, source: 'rules' };
-    setResult(res);
-    setSelectedIndices(new Set(res.suggestedTasks.map((_, i) => i)));
-  };
+  const runRulesFallback = onPlan;
 
   const handleAsk = async (mode: string, customPrompt?: string) => {
     const text = (customPrompt ?? prompt).trim();
@@ -169,7 +159,8 @@ export const AiAssistantModal: React.FC<Props> = ({
               type="button"
               onClick={() => {
                 setPrompt(s.prompt);
-                handleAsk(s.id, s.prompt);
+                if (s.id === 'plan_day' || s.id === 'reschedule') onPlan();
+                else handleAsk(s.id, s.prompt);
               }}
               className="min-h-[34px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-teal-500 hover:bg-teal-50/50 dark:hover:bg-teal-900/20 transition-colors"
             >
