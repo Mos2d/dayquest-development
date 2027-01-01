@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Clock,
+  GripVertical,
   Compass,
   Minus,
   Plus,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { calculateHabitStreak, computeLevelInfo, formatTimeDisplay } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
+import { readOrder, sortAnytime } from '../lib/taskOrder';
 import type { Category, Habit, Task, UserProfile, XpTransaction } from '../types/dayquest';
 
 interface Props {
@@ -50,6 +51,8 @@ export const TodayView: React.FC<Props> = ({
 }) => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [taskSort, setTaskSort] = useState<'custom' | 'priority' | 'title'>('custom');
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const today = getTodayIso();
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -80,11 +83,13 @@ export const TodayView: React.FC<Props> = ({
 
   const completedToday = todayTasks.filter((t) => t.status === 'done');
   const activeToday = todayTasks.filter((t) => t.status !== 'done');
-  const topThree = activeToday.filter((t) => t.isTopThree).slice(0, 3);
   const scheduledBlocks = activeToday
     .filter((t) => Boolean(t.startTime))
     .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-  const unscheduledToday = activeToday.filter((t) => !t.startTime && !t.isTopThree);
+  const orderKey = 'dayquest:order:' + profile.uid;
+  const [saved, setSaved] = useState(() => readOrder(orderKey, today));
+  const order = saved.date === today && saved.key === orderKey ? saved.ids : [];
+  const unscheduledToday = sortAnytime(activeToday, taskSort, order);
   const upcomingDeadlines = useMemo(
     () =>
       tasks
@@ -107,8 +112,24 @@ export const TodayView: React.FC<Props> = ({
 
   const levelInfo = computeLevelInfo(profile.totalXp);
 
-  const renderTaskRow = (task: Task, compact = false) => {
-    const cat = categoryMap.get(task.categoryId);
+  const [temporary, setTemporary] = useState(false);
+  const reorderTask = (id: string, target: number) => {
+    const ids = unscheduledToday.map(t => t.id);
+    const from = ids.indexOf(id);
+    if (taskSort !== 'custom' || from < 0 || target < 0 || target >= ids.length || from === target) return;
+    ids.splice(from, 1);
+    ids.splice(target, 0, id);
+    const next = { key: orderKey, date: today, ids };
+    setSaved(next);
+    try {
+      localStorage.setItem(orderKey, JSON.stringify(next));
+      setTemporary(false);
+    } catch {
+      setTemporary(true);
+    }
+  };
+
+  const renderTaskRow = (task: Task, compact = false, reorderable = false) => {
     const done = task.status === 'done';
     const hasProgress = Boolean(task.targetAmount && task.targetAmount > 0);
     const pct = hasProgress ? Math.min(100, Math.round(((task.currentAmount || 0) / task.targetAmount!) * 100)) : 0;
@@ -116,11 +137,29 @@ export const TodayView: React.FC<Props> = ({
     return (
       <div
         key={task.id}
+        data-anytime={reorderable || undefined}
+        onDragOver={(event) => reorderable && event.preventDefault()}
+        onDrop={() => {
+          if (!reorderable || !draggedTaskId || draggedTaskId === task.id) return;
+          reorderTask(draggedTaskId, unscheduledToday.indexOf(task));
+          setDraggedTaskId(null);
+        }}
+        onDragEnd={() => setDraggedTaskId(null)}
         className={`group flex flex-col gap-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] px-4 transition-colors hover:border-slate-300 dark:hover:border-slate-700 ${
           compact ? 'py-3' : 'py-3.5'
         }`}
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2">
+          {reorderable && unscheduledToday.length > 1 && (
+            <span draggable title="Drag to reorder" className="cursor-grab py-1 text-slate-400"
+              onDragStart={event => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', task.id);
+                setDraggedTaskId(task.id);
+              }}>
+              <GripVertical className="pointer-events-none size-5" />
+            </span>
+          )}
           <button
             type="button"
             aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
@@ -139,11 +178,11 @@ export const TodayView: React.FC<Props> = ({
             onClick={() => onEditTask(task)}
             className="flex-1 min-w-0 text-left"
           >
-            <p className={`text-sm font-medium leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+            <p className={`text-sm font-medium wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
               {task.title}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {cat && <span style={{ color: cat.color }}>{cat.name}</span>}
+              <span className="capitalize">{task.priority}</span>
               {task.startTime && (
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span aria-hidden="true">·</span>
@@ -178,6 +217,16 @@ export const TodayView: React.FC<Props> = ({
 
           {!done && (
             <div className="flex items-center gap-1 shrink-0">
+              {reorderable && unscheduledToday.length > 1 && (
+                <div className="flex flex-col items-center" aria-label={`Reorder ${task.title}`}>
+                  <button type="button" disabled={task === unscheduledToday[0]} aria-label={`Move ${task.title} up`} onClick={() => reorderTask(task.id, unscheduledToday.indexOf(task) - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <ChevronUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" disabled={task === unscheduledToday.at(-1)} aria-label={`Move ${task.title} down`} onClick={() => reorderTask(task.id, unscheduledToday.indexOf(task) + 1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 aria-label={`Start focus for "${task.title}"`}
@@ -289,32 +338,6 @@ export const TodayView: React.FC<Props> = ({
       {/* Main responsive 2-column layout on desktop */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
-          {/* Top 3 Priorities */}
-          <section aria-labelledby="top-three-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 id="top-three-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Top priorities
-              </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                {topThree.length} active
-              </span>
-            </div>
-            {topThree.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-between gap-3">
-                <span>No top priorities marked for today yet.</span>
-                <button
-                  type="button"
-                  onClick={onQuickAdd}
-                  className="text-teal-700 dark:text-teal-400 font-medium hover:underline whitespace-nowrap"
-                >
-                  Add one
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2.5">{topThree.map((t) => renderTaskRow(t))}</div>
-            )}
-          </section>
-
           {/* Scheduled time blocks — compact scannable timeline */}
           <section aria-labelledby="schedule-heading" className="space-y-3">
             <div className="flex items-center justify-between">
@@ -372,7 +395,7 @@ export const TodayView: React.FC<Props> = ({
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                           {cat?.name || 'General'}
-                          {task.isTopThree ? ' · Priority' : ''}
+                          {' · ' + task.priority}
                           {task.xpValue > 0 && !task.isPrivateReligious ? ` · ${task.xpValue} Points` : ''}
                           {task.isPrivateReligious ? ' · Private' : ''}
                         </p>
@@ -408,10 +431,28 @@ export const TodayView: React.FC<Props> = ({
           {/* Unscheduled activities for today */}
           {unscheduledToday.length > 0 && (
             <section aria-labelledby="unscheduled-heading" className="space-y-3">
-              <h2 id="unscheduled-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Anytime today
-              </h2>
-              <div className="space-y-2.5">{unscheduledToday.map((t) => renderTaskRow(t, true))}</div>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 id="unscheduled-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                    Today&apos;s tasks
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{temporary ? 'Order not saved' : taskSort === 'custom' ? 'Custom order on this device' : 'Unscheduled'}</p>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Sort</span>
+                  <select
+                    aria-label="Sort today's tasks"
+                    value={taskSort}
+                    onChange={(event) => setTaskSort(event.target.value as typeof taskSort)}
+                    className="min-h-[36px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-700 dark:text-slate-200"
+                  >
+                    <option value="custom">Custom</option>
+                    <option value="priority">Priority</option>
+                    <option value="title">Name</option>
+                  </select>
+                </label>
+              </div>
+              <div className="space-y-2.5">{unscheduledToday.map((t) => renderTaskRow(t, true, taskSort === 'custom'))}</div>
             </section>
           )}
 
