@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "test": "node --import tsx --test src/lib/logic.test.ts",
+    "test:rules": "node scripts/check-firestore-rules.mjs",
+    "test:smoke": "node scripts/smoke-test.mjs",
     "preview": "vite preview",
     "start": "node server.ts",
     "clean": "rm -rf dist server.js",
