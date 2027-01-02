@@ -9,6 +9,7 @@ import {
   Target,
   Timer,
   Users,
+  NotebookTabs,
 } from 'lucide-react';
 import { useDayQuestStore } from './hooks/useDayQuestStore';
 import { OfflineIndicator } from './hooks/usePWAInstall';
@@ -23,6 +24,7 @@ import { TaskModal } from './components/TaskModal';
 import { FocusModal } from './components/FocusModal';
 import { AiAssistantModal } from './components/AiAssistantModal';
 import { ProfileModal } from './components/ProfileModal';
+import { PersonalView } from './components/PersonalView';
 import { UserAvatar } from './components/AvatarBadgeArt';
 import { computeLevelInfo } from './lib/logic';
 import type { NavTab, Task } from './types/dayquest';
@@ -33,6 +35,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'goals', label: 'Goals', icon: Target },
   { id: 'family', label: 'Family', icon: Users },
+  { id: 'personal', label: 'Lists & notes', icon: NotebookTabs },
 ];
 
 export default function App() {
@@ -378,13 +381,28 @@ export default function App() {
               onUpdateProfile={store.updateProfile}
             />
           )}
+          {activeTab === 'personal' && (
+            <PersonalView
+              lists={store.personalLists}
+              notes={store.personalNotes}
+              onAddList={store.addPersonalList}
+              onUpdateList={store.updatePersonalList}
+              onDeleteList={store.deletePersonalList}
+              onAddEntry={store.addPersonalListEntry}
+              onUpdateEntry={store.updatePersonalListEntry}
+              onDeleteEntry={store.deletePersonalListEntry}
+              onAddNote={store.addPersonalNote}
+              onUpdateNote={store.updatePersonalNote}
+              onDeleteNote={store.deletePersonalNote}
+            />
+          )}
         </main>
       </div>
 
       {/* Fixed 5-tab mobile bottom navigation bar (<= 64px height) */}
       <nav
         aria-label="Mobile navigation"
-        className="dq-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
+        className="dq-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
       >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;

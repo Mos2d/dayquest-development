@@ -1,10 +1,42 @@
-export type NavTab = 'today' | 'tasks' | 'calendar' | 'goals' | 'family';
+export type NavTab = 'today' | 'tasks' | 'calendar' | 'goals' | 'family' | 'personal';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'archived';
+
+export type PersonalEntryStatus = 'todo' | 'in_progress' | 'done';
+
+export interface PersonalListEntry {
+  id: string;
+  listId: string;
+  ownerId: string;
+  title: string;
+  description: string;
+  status?: PersonalEntryStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonalList {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string;
+  entries: PersonalListEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonalNote {
+  id: string;
+  ownerId: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 
