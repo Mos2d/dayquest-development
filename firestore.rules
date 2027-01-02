@@ -157,6 +157,20 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPersonalList(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'description', 'entries', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'description', 'entries', 'createdAt', 'updatedAt']) &&
+        data.ownerId == userId && isShortString(data.title, 1, 100) && isShortString(data.description, 0, 500) &&
+        data.entries is list && data.entries.size() <= 500 && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonalNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'body', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'body', 'createdAt', 'updatedAt']) &&
+        data.ownerId == userId && isShortString(data.title, 1, 140) && isShortString(data.body, 0, 10000) &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
     function isValidFocusSession(data, userId) {
       return data.keys().hasAll(['ownerId', 'focusMinutes', 'xpEarned', 'completedAt']) &&
         data.keys().hasOnly(['ownerId', 'taskId', 'taskTitle', 'focusMinutes', 'breakMinutes', 'xpEarned', 'completedAt']) &&
@@ -360,6 +374,21 @@ service cloud.firestore {
             'isPrivateReligious', 'xpReward', 'status', 'updatedAt'
           ]);
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(goalId);
+      }
+
+      // Private personal lists and notes
+      match /personalLists/{listId} {
+        allow get: if isValidId(userId) && isValidId(listId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create, update: if isVerifiedUser() && isValidId(userId) && isValidId(listId) && isOwner(userId) && isValidPersonalList(incoming(), userId) && incoming().ownerId == userId && incoming().updatedAt == request.time;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(listId);
+      }
+
+      match /personalNotes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create, update: if isVerifiedUser() && isValidId(userId) && isValidId(noteId) && isOwner(userId) && isValidPersonalNote(incoming(), userId) && incoming().ownerId == userId && incoming().updatedAt == request.time;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(noteId);
       }
 
       // Focus sessions (immutable once completed)

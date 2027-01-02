@@ -10,6 +10,10 @@ const requiredChecks = [
   ['admin gate', 'function isFamilyAdmin(familyId)'],
   ['ownership transfer gate', 'getAfter(/databases/$(database)/documents/families/$(familyId)/members/$(incoming().ownerId)).data.role == \'admin\''],
   ['owner-only family deletion', 'existing().ownerId == request.auth.uid'],
+  ['private list validation', 'function isValidPersonalList(data, userId)'],
+  ['private note validation', 'function isValidPersonalNote(data, userId)'],
+  ['private list owner path', 'match /personalLists/{listId}'],
+  ['private note owner path', 'match /personalNotes/{noteId}'],
 ];
 
 const missing = requiredChecks.filter(([, marker]) => !rules.includes(marker));

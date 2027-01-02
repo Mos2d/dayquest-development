@@ -65,6 +65,9 @@ import type {
   Task,
   UserPreferences,
   UserProfile,
+  PersonalList,
+  PersonalListEntry,
+  PersonalNote,
   XpSourceType,
   XpTransaction,
 } from '../types/dayquest';
@@ -83,6 +86,8 @@ interface PersistedState {
   xpTransactions: XpTransaction[];
   family: FamilySpace | null;
   notifications: InAppNotification[];
+  personalLists: PersonalList[];
+  personalNotes: PersonalNote[];
 }
 
 function loadInitialState(): PersistedState {
@@ -107,6 +112,8 @@ function loadInitialState(): PersistedState {
         xpTransactions: parsed.xpTransactions ?? (autostart ? createDemoXpTransactions() : []),
         family: parsed.family !== undefined ? parsed.family : autostart ? createDemoFamily() : null,
         notifications: parsed.notifications ?? [],
+        personalLists: parsed.personalLists ?? [],
+        personalNotes: parsed.personalNotes ?? [],
       };
     }
   } catch {
@@ -135,6 +142,8 @@ function loadInitialState(): PersistedState {
           createdAt: new Date().toISOString(),
         },
       ],
+      personalLists: [],
+      personalNotes: [],
     };
   }
 
@@ -150,6 +159,8 @@ function loadInitialState(): PersistedState {
     xpTransactions: [],
     family: null,
     notifications: [],
+    personalLists: [],
+    personalNotes: [],
   };
 }
 
@@ -325,9 +336,11 @@ export function useDayQuestStore() {
           const remote = snap.exists() ? (snap.data() as Partial<UserProfile>) : {};
           // Load the complete authorized task and goal collections. A hard client-side
           // limit made older tasks disappear and look like a sync problem.
-          const [tasksSnap, goalsSnap] = await Promise.all([
+          const [tasksSnap, goalsSnap, listsSnap, notesSnap] = await Promise.all([
             getDocs(query(collection(db, 'users', user.uid, 'tasks'), where('ownerId', '==', user.uid))),
             getDocs(query(collection(db, 'users', user.uid, 'goals'), where('ownerId', '==', user.uid))),
+            getDocs(query(collection(db, 'users', user.uid, 'personalLists'), where('ownerId', '==', user.uid))),
+            getDocs(query(collection(db, 'users', user.uid, 'personalNotes'), where('ownerId', '==', user.uid))),
           ]);
             const remoteTasks: Task[] = tasksSnap.docs.map((d) => {
               const dt = d.data();
@@ -383,6 +396,22 @@ export function useDayQuestStore() {
               };
             });
 
+          const remoteLists: PersonalList[] = listsSnap.docs.map((d) => {
+            const value = d.data();
+            const entries = Array.isArray(value.entries) ? value.entries : [];
+            return {
+              id: d.id, ownerId: user.uid, title: String(value.title || ''), description: String(value.description || ''),
+              entries: entries.map((entry: Partial<PersonalListEntry>) => ({
+                id: String(entry.id || makeSafeId('entry')), listId: d.id, ownerId: user.uid,
+                title: String(entry.title || ''), description: String(entry.description || ''),
+                status: entry.status as PersonalListEntry['status'], createdAt: String(entry.createdAt || new Date().toISOString()), updatedAt: String(entry.updatedAt || new Date().toISOString()),
+              })), createdAt: asIsoDate(value.createdAt), updatedAt: asIsoDate(value.updatedAt),
+            };
+          });
+          const remoteNotes: PersonalNote[] = notesSnap.docs.map((d) => {
+            const value = d.data();
+            return { id: d.id, ownerId: user.uid, title: String(value.title || ''), body: String(value.body || ''), createdAt: asIsoDate(value.createdAt), updatedAt: asIsoDate(value.updatedAt) };
+          });
           const cloudFamily = remote.familyId ? await loadFamilyFromCloud(remote.familyId) : null;
           setState((prev) => ({
             ...prev,
@@ -396,6 +425,8 @@ export function useDayQuestStore() {
             },
             // An authenticated account must never display local demo records.
             ...replaceAccountData({ tasks: remoteTasks, goals: remoteGoals, family: cloudFamily }),
+            personalLists: remoteLists,
+            personalNotes: remoteNotes,
           }));
           setSyncMessage('');
         } catch (error) {
@@ -1781,6 +1812,67 @@ export function useDayQuestStore() {
   }, []);
 
   // --- Data Controls (Export / Clear Sample / Delete All) ---
+  const addPersonalList = useCallback((title: string, description = '') => {
+    if (!state.profile) return;
+    const now = new Date().toISOString();
+    const list: PersonalList = { id: makeSafeId('list'), ownerId: state.profile.uid, title: title.trim().slice(0, 100), description: description.trim().slice(0, 500), entries: [], createdAt: now, updatedAt: now };
+    setState(prev => ({ ...prev, personalLists: [list, ...prev.personalLists] }));
+    if (firebaseUser && !state.profile.isDemoUser) void setDoc(doc(db, 'users', firebaseUser.uid, 'personalLists', list.id), { ownerId: firebaseUser.uid, title: list.title, description: list.description, entries: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return list.id;
+  }, [firebaseUser, state.profile]);
+
+  const updatePersonalList = useCallback((id: string, patch: Partial<Pick<PersonalList, 'title' | 'description'>>) => {
+    const current = state.personalLists.find(list => list.id === id);
+    if (!current) return;
+    const next = { ...current, ...patch, title: patch.title?.trim().slice(0, 100) ?? current.title, description: patch.description?.trim().slice(0, 500) ?? current.description, updatedAt: new Date().toISOString() };
+    setState(prev => ({ ...prev, personalLists: prev.personalLists.map(list => list.id === id ? next : list) }));
+    if (firebaseUser && !state.profile?.isDemoUser) void setDoc(doc(db, 'users', firebaseUser.uid, 'personalLists', id), { ownerId: firebaseUser.uid, title: next.title, description: next.description, entries: next.entries, createdAt: new Date(next.createdAt), updatedAt: serverTimestamp() }, { merge: true });
+  }, [firebaseUser, state.personalLists, state.profile?.isDemoUser]);
+
+  const deletePersonalList = useCallback((id: string) => {
+    setState(prev => ({ ...prev, personalLists: prev.personalLists.filter(list => list.id !== id) }));
+    if (firebaseUser && !state.profile?.isDemoUser) void deleteDoc(doc(db, 'users', firebaseUser.uid, 'personalLists', id));
+  }, [firebaseUser, state.profile?.isDemoUser]);
+
+  const addPersonalListEntry = useCallback((listId: string, title: string, description = '', status?: PersonalListEntry['status']) => {
+    if (!state.profile) return;
+    const now = new Date().toISOString();
+    const entry: PersonalListEntry = { id: makeSafeId('entry'), listId, ownerId: state.profile.uid, title: title.trim().slice(0, 140), description: description.trim().slice(0, 5000), ...(status ? { status } : {}), createdAt: now, updatedAt: now };
+    setState(prev => ({ ...prev, personalLists: prev.personalLists.map(list => list.id === listId ? { ...list, entries: [...list.entries, entry], updatedAt: now } : list) }));
+    return entry.id;
+  }, [state.profile]);
+
+  const updatePersonalListEntry = useCallback((listId: string, entryId: string, patch: Partial<Pick<PersonalListEntry, 'title' | 'description' | 'status'>>) => {
+    const now = new Date().toISOString();
+    setState(prev => ({ ...prev, personalLists: prev.personalLists.map(list => list.id !== listId ? list : { ...list, updatedAt: now, entries: list.entries.map(entry => entry.id !== entryId ? entry : { ...entry, ...patch, title: patch.title?.trim().slice(0, 140) ?? entry.title, description: patch.description?.trim().slice(0, 5000) ?? entry.description, updatedAt: now }) }) }));
+  }, []);
+
+  const deletePersonalListEntry = useCallback((listId: string, entryId: string) => {
+    setState(prev => ({ ...prev, personalLists: prev.personalLists.map(list => list.id === listId ? { ...list, entries: list.entries.filter(entry => entry.id !== entryId), updatedAt: new Date().toISOString() } : list) }));
+  }, []);
+
+  const addPersonalNote = useCallback((title: string, body = '') => {
+    if (!state.profile) return;
+    const now = new Date().toISOString();
+    const note: PersonalNote = { id: makeSafeId('note'), ownerId: state.profile.uid, title: title.trim().slice(0, 140), body: body.trim().slice(0, 10000), createdAt: now, updatedAt: now };
+    setState(prev => ({ ...prev, personalNotes: [note, ...prev.personalNotes] }));
+    if (firebaseUser && !state.profile.isDemoUser) void setDoc(doc(db, 'users', firebaseUser.uid, 'personalNotes', note.id), { ownerId: firebaseUser.uid, title: note.title, body: note.body, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return note.id;
+  }, [firebaseUser, state.profile]);
+
+  const updatePersonalNote = useCallback((id: string, patch: Partial<Pick<PersonalNote, 'title' | 'body'>>) => {
+    const current = state.personalNotes.find(note => note.id === id);
+    if (!current) return;
+    const next = { ...current, ...patch, title: patch.title?.trim().slice(0, 140) ?? current.title, body: patch.body?.slice(0, 10000) ?? current.body, updatedAt: new Date().toISOString() };
+    setState(prev => ({ ...prev, personalNotes: prev.personalNotes.map(note => note.id === id ? next : note) }));
+    if (firebaseUser && !state.profile?.isDemoUser) void setDoc(doc(db, 'users', firebaseUser.uid, 'personalNotes', id), { ownerId: firebaseUser.uid, title: next.title, body: next.body, createdAt: new Date(next.createdAt), updatedAt: serverTimestamp() }, { merge: true });
+  }, [firebaseUser, state.personalNotes, state.profile?.isDemoUser]);
+
+  const deletePersonalNote = useCallback((id: string) => {
+    setState(prev => ({ ...prev, personalNotes: prev.personalNotes.filter(note => note.id !== id) }));
+    if (firebaseUser && !state.profile?.isDemoUser) void deleteDoc(doc(db, 'users', firebaseUser.uid, 'personalNotes', id));
+  }, [firebaseUser, state.profile?.isDemoUser]);
+
   const clearSampleData = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -1827,6 +1919,8 @@ export function useDayQuestStore() {
       xpTransactions: [],
       family: null,
       notifications: [],
+      personalLists: [],
+      personalNotes: [],
     });
     showToast('All local data erased');
   }, [showToast]);
@@ -1896,6 +1990,15 @@ export function useDayQuestStore() {
     clearSampleData,
     exportUserDataJson,
     deleteAllData,
+    addPersonalList,
+    updatePersonalList,
+    deletePersonalList,
+    addPersonalListEntry,
+    updatePersonalListEntry,
+    deletePersonalListEntry,
+    addPersonalNote,
+    updatePersonalNote,
+    deletePersonalNote,
     notify,
   };
 }
