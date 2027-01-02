@@ -851,25 +851,29 @@ export function useDayQuestStore() {
   }, []);
 
   // --- Tasks CRUD ---
-  const addTask = useCallback(
-    (input: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>) => {
+  const addTasks = useCallback(
+    (inputs: Array<Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>>) => {
       const uid = state.profile?.uid || 'demo_user';
       const now = new Date().toISOString();
-      const newTask: Task = {
+      const created: Task[] = inputs.map(input => ({
         ...input,
         id: makeSafeId('task'),
         ownerId: uid,
         xpAwarded: 0,
         createdAt: now,
         updatedAt: now,
-      };
-      setState((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
-      syncTaskToCloud(newTask, true);
-      showToast('Task added', newTask.title);
-      return newTask;
+      }));
+      if (created.length) {
+        setState((prev) => ({ ...prev, tasks: [...created, ...prev.tasks] }));
+        created.forEach(task => syncTaskToCloud(task, true));
+        if (created.length === 1) showToast('Task added', created[0].title);
+        else showToast('Added ' + created.length + ' tasks');
+      }
+      return created;
     },
     [showToast, state.profile?.uid, syncTaskToCloud]
   );
+  const addTask = useCallback((input: Parameters<typeof addTasks>[0][number]) => addTasks([input])[0], [addTasks]);
 
   const updateTask = useCallback(
     (taskId: string, patch: Partial<Task>) => {
@@ -1953,6 +1957,7 @@ export function useDayQuestStore() {
     updateProfile,
     updatePreferences,
     addTask,
+    addTasks,
     updateTask,
     deleteTask,
     duplicateTask,

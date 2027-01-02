@@ -5,6 +5,8 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
+import { assistantCapabilities, assistantEntities, assistantOperations } from './src/lib/assistantIntent';
+import { draftClarification } from './src/lib/assistantBatch';
 
 dotenv.config();
 
@@ -252,7 +254,12 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
 
   const body = req.body as Record<string, unknown> | undefined;
   const mode = typeof body?.mode === 'string' ? body.mode.slice(0, 32) : 'chat';
-  const prompt = typeof body?.prompt === 'string' ? body.prompt.trim().slice(0, 1200) : '';
+  const submittedPrompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+  if (mode === 'draft_tasks' && submittedPrompt.length > 4200) {
+    res.status(400).json({ error: 'That request is too long. Please shorten it and try again.' });
+    return;
+  }
+  const prompt = mode === 'draft_tasks' ? submittedPrompt : submittedPrompt.slice(0, 1200);
   const availabilityStart =
     typeof body?.availabilityStart === 'string' ? body.availabilityStart.slice(0, 10) : '08:00';
   const availabilityEnd =
@@ -260,9 +267,26 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
   const todayDate = typeof body?.todayDate === 'string' ? body.todayDate.slice(0, 20) : new Date().toISOString().slice(0, 10);
   const tasks = sanitizeTasks(body?.tasks);
 
-  if (!prompt && mode === 'chat') {
+  if (!prompt && (mode === 'chat' || mode === 'draft_tasks')) {
     res.status(400).json({ error: 'Please enter a message or pick a planning shortcut.' });
     return;
+  }
+
+  if (mode === 'draft_tasks') {
+    let question: string | undefined;
+    // Clarification envelopes contain the original request plus the user's corrections.
+    // Check the latest answer, not a date the user has already corrected.
+    try {
+      const envelope = JSON.parse(prompt);
+      const answer = Array.isArray(envelope?.clarifications) ? envelope.clarifications.at(-1)?.answer : undefined;
+      question = draftClarification(typeof answer === 'string' ? answer : prompt);
+    } catch {
+      question = draftClarification(prompt);
+    }
+    if (question) {
+      res.json({ question, actions: [] });
+      return;
+    }
   }
 
   // Rate limit per authenticated user
@@ -305,6 +329,63 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
   }
 
   try {
+    if (mode === 'draft_tasks') {
+      const interaction = await ai.interactions.create({
+        model: AI_MODEL,
+        store: false,
+        input: prompt,
+        system_instruction: [
+          'Classify the request before extracting fields. DayQuest capabilities: ' + JSON.stringify(assistantCapabilities) + '.',
+          'For each requested change, return its real entity and operation, even when unsupported. Rescheduling, completing, or changing an existing item is modify; never reinterpret it as create. Populate task only for a newly requested task.',
+          'For a task edit or deletion, put the referenced title in target, and its current date in targetDate only if specified. For a rename use title; for a move use dueDate and/or startTime. Do not guess task titles or IDs. For new empty personal lists use title. Shared lists must use entity family. Adding or changing list entries and changing task status are unsupported; use operation other.',
+          'Only one edit, deletion, or list creation can be reviewed at a time, separately from new tasks. If a request mixes these changes, set question to ask which to do first and return an empty actions array.',
+          'When the user answers a clarification, prefer their latest correction or selected change and ignore superseded choices. Put any follow-up in question, not message. Use message only for read-only conversation that does not need a follow-up.',
+          'For a read-only question or conversation, return an empty actions array and a short message. You have no workspace data in this request; never invent it. If a change is ambiguous between creating and modifying, ask rather than guessing.',
+          'Today in the user calendar is ' + todayDate + '. Return one task per occurrence and preserve explicitly requested times.',
+          'Use concise action titles, ISO dates, 24-hour times, and explicit family visibility only when requested.',
+          'Omit unspecified optional fields. Never substitute today for an unclear date. If any detail is ambiguous, misspelled, impossible, or contradictory, ask one targeted question and return no drafts.',
+          'Do not silently truncate. If more than 10 tasks are needed, ask the user to narrow the request. Report any unsupported part separately.',
+        ].join(' '),
+        response_format: {
+          type: 'text', mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              question: { type: 'string' },
+              message: { type: 'string' },
+              actions: {
+                type: 'array', items: {
+                  type: 'object',
+                  properties: {
+                    entity: { type: 'string', enum: [...assistantEntities, 'other'] },
+                    operation: { type: 'string', enum: [...assistantOperations, 'other'] },
+                    target: { type: 'string' },
+                    targetDate: { type: 'string' },
+                    title: { type: 'string' },
+                    dueDate: { type: 'string' },
+                    startTime: { type: 'string' },
+                    task: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' }, dueDate: { type: 'string' },
+                        startTime: { type: 'string' }, endTime: { type: 'string' },
+                        estimatedMinutes: { type: 'integer' },
+                        visibility: { type: 'string', enum: ['private', 'family'] },
+                      },
+                      required: ['title'],
+                    },
+                  },
+                  required: ['entity', 'operation'],
+                },
+              },
+            },
+            required: ['actions'],
+          },
+        },
+      });
+      res.json(JSON.parse(interaction.output_text || '{}'));
+      return;
+    }
     const taskContext =
       tasks.length > 0
         ? tasks

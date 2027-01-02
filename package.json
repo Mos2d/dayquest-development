@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
-    "test": "node --import tsx --test src/lib/logic.test.ts src/lib/syncPolicy.test.ts src/lib/familyMembership.test.ts",
+    "test": "node --import tsx --test src/lib/logic.test.ts src/lib/syncPolicy.test.ts src/lib/familyMembership.test.ts src/lib/aiTaskDraft.test.ts src/lib/assistantBatch.test.ts",
     "test:rules": "node scripts/check-firestore-rules.mjs",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
