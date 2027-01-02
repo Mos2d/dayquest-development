@@ -70,25 +70,25 @@ const runBatch1 = `async (page) => {
 
   await p.getByRole('button', { name: 'Add task' }).click();
   await p.waitForTimeout(220);
-  await p.locator('div[role="dialog"] input[type="text"]').first().fill('Prepare biology flashcard deck');
+  await p.getByRole('dialog', { name: 'Add task' }).getByLabel('What do you need to do?').fill('Prepare biology flashcard deck');
   await p.waitForTimeout(120);
   await p.screenshot({ path: 'launch-assets/screenshots/task-add.png' });
-  await p.locator('div[role="dialog"] button[aria-label*="Close"]').first().click();
+  await p.getByRole('button', { name: 'Close task dialog' }).click();
   await p.waitForTimeout(150);
 
-  await p.getByRole('button', { name: 'Plan my day' }).click();
+  await p.getByRole('button', { name: 'Open AI assistant' }).click();
   await p.waitForTimeout(220);
-  await p.locator('div[role="dialog"] textarea').first().fill('I have a biology exam this week, want to memorize 2 pages of Quran, buy groceries, study with focus, and play video games in the evening.');
+  await p.getByLabel('Ask the assistant').fill('I have a biology exam this week, want to memorize 2 pages of Quran, buy groceries, study with focus, and play video games in the evening.');
   await p.waitForTimeout(120);
   await p.screenshot({ path: 'launch-assets/screenshots/ai-assistant.png' });
 
   await p.getByRole('button', { name: /Rules-based planner/i }).click();
   await p.waitForTimeout(350);
-  const dlg = p.locator('div[role="dialog"]').first();
+  const dlg = p.getByRole('dialog', { name: 'Plan my day' });
   await dlg.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await p.waitForTimeout(200);
   await p.screenshot({ path: 'launch-assets/screenshots/ai-plan.png' });
-  await p.getByRole('button', { name: 'Close assistant' }).click();
+  await dlg.getByRole('button', { name: 'Cancel', exact: true }).click();
   await p.waitForTimeout(150);
 
   await nav('Calendar');
@@ -148,7 +148,7 @@ const runBatch2 = `async (page) => {
   await p.waitForTimeout(250);
   await p.screenshot({ path: 'launch-assets/screenshots/focus.png' });
   await p.screenshot({ path: 'launch-assets/states/focus-ready.png' });
-  await p.locator('div[role="dialog"]').getByRole('button', { name: 'Start', exact: true }).click();
+  await p.getByRole('dialog', { name: 'Focus timer' }).getByRole('button', { name: 'Start', exact: true }).click();
   await p.waitForTimeout(2300);
   await p.screenshot({ path: 'launch-assets/states/focus-running.png' });
   await p.getByRole('button', { name: 'Close focus timer' }).click();
@@ -180,7 +180,7 @@ const runBatch2 = `async (page) => {
   // Avatar picker, Badges, XP ledger
   await p.getByRole('button', { name: 'Open profile and settings' }).click();
   await p.waitForTimeout(250);
-  const profDlg = p.locator('div[role="dialog"]').first();
+  const profDlg = p.getByRole('dialog', { name: 'Profile and settings' });
   await profDlg.evaluate((el) => { el.scrollTop = 440; });
   await p.waitForTimeout(200);
   await p.screenshot({ path: 'launch-assets/screenshots/avatar-picker.png' });
@@ -272,11 +272,11 @@ const runPolish = `async (page) => {
   // 3. ai-plan.png — crisp full preview card cleanly visible without awkward half-clipped header
   await nav.getByRole('button', { name: 'Today' }).click();
   await p.waitForTimeout(200);
-  await p.getByRole('button', { name: 'Plan my day' }).click();
+  await p.getByRole('button', { name: 'Open AI assistant' }).click();
   await p.waitForTimeout(200);
   await p.getByRole('button', { name: /Rules-based planner/i }).click();
   await p.waitForTimeout(300);
-  const dlg = p.locator('div[role="dialog"]').first();
+  const dlg = p.getByRole('dialog', { name: 'Plan my day' });
   await dlg.evaluate((el) => {
     const preview = Array.from(el.querySelectorAll('div')).find(
       (d) => d.textContent && d.textContent.includes('Select items to add to your plan:') && d.className.includes('rounded-2xl')
@@ -287,7 +287,7 @@ const runPolish = `async (page) => {
   });
   await p.waitForTimeout(180);
   await p.screenshot({ path: 'launch-assets/screenshots/ai-plan.png' });
-  await p.getByRole('button', { name: 'Close assistant' }).click();
+  await dlg.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await ctx.close();
   return 'POLISH_OK';

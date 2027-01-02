@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useMemo, useState } from 'react';
 import { Award, Download, LogOut, Monitor, Moon, Sun, Trash2, X } from 'lucide-react';
 import { AVATAR_COLORS, AVATAR_OPTIONS, BADGE_CATALOG, RARITY_STYLES } from '../lib/constants';
@@ -65,8 +66,6 @@ export const ProfileModal: React.FC<Props> = ({
     [family, focusSessions.length, goals, habits, profile, today]
   );
 
-  if (!open) return null;
-
   const unlockedTitles = BADGE_CATALOG.filter((b) => profile.unlockedBadgeIds.includes(b.id)).map((b) => b.unlockTitle);
 
   const requestBrowserNotifications = async () => {
@@ -87,13 +86,7 @@ export const ProfileModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Profile and settings"
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-2xl space-y-5"
-      >
+    <DialogSheet open={open} onClose={onClose} label="Profile and settings" className="max-w-2xl p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <UserAvatar avatarId={profile.avatarId} color={profile.avatarColor} name={profile.displayName} size="md" />
@@ -109,6 +102,7 @@ export const ProfileModal: React.FC<Props> = ({
           <button
             type="button"
             aria-label="Close profile"
+            data-initial-focus
             onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
@@ -238,7 +232,9 @@ export const ProfileModal: React.FC<Props> = ({
         )}
 
         {tab === 'badges' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <section aria-label="Achievements" className="space-y-3">
+            <p className="text-sm text-slate-600 dark:text-slate-300">Feature up to three earned badges on your profile.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {BADGE_CATALOG.map((badge) => {
               const prog = computeBadgeProgress(badge, badgeStats);
               const unlocked = profile.unlockedBadgeIds.includes(badge.id) || prog.unlocked;
@@ -249,7 +245,9 @@ export const ProfileModal: React.FC<Props> = ({
                   key={badge.id}
                   type="button"
                   onClick={() => toggleFeaturedBadge(badge.id)}
-                  className={`text-left rounded-2xl border p-3.5 flex items-start gap-3 transition-colors ${
+                  aria-pressed={featured}
+                  disabled={!profile.unlockedBadgeIds.includes(badge.id)}
+                  className={`dq-card-interactive text-left rounded-2xl border p-3.5 flex items-start gap-3 transition-colors ${
                     unlocked
                       ? featured
                         ? 'border-teal-600 bg-teal-50/40 dark:bg-teal-900/15'
@@ -266,13 +264,14 @@ export const ProfileModal: React.FC<Props> = ({
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{badge.description}</p>
                     <p className="mt-1.5 text-[11px] font-mono tabular-nums text-slate-500">
                       {Math.min(prog.current, badge.target)} / {badge.target}
-                      {featured ? ' · Featured' : ''}
+                      {featured ? ' · Featured' : unlocked ? ' · Earned' : ' · Locked'}
                     </p>
                   </div>
                 </button>
               );
             })}
-          </div>
+            </div>
+          </section>
         )}
 
         {tab === 'xp' && (
@@ -441,7 +440,6 @@ export const ProfileModal: React.FC<Props> = ({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

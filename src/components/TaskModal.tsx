@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { DialogSheet } from './DialogSheet';
+import { Reveal } from './Reveal';
 import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { nextMinute } from './DayPlanner';
 import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
@@ -12,6 +14,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   editingTask: Task | null;
+  scheduleTask?: boolean;
   categories: Category[];
   goals: Goal[];
   defaultDate?: string;
@@ -25,6 +28,7 @@ export const TaskModal: React.FC<Props> = ({
   open,
   onClose,
   editingTask,
+  scheduleTask = false,
   categories,
   goals,
   defaultDate,
@@ -58,8 +62,11 @@ export const TaskModal: React.FC<Props> = ({
   const [newSubtask, setNewSubtask] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const details = useRef<HTMLDetailsElement>(null);
+
+  React.useLayoutEffect(() => {
     if (!open) return;
+    if (details.current) details.current.open = false;
     if (editingTask) {
       setTitle(editingTask.title);
       setCategoryId(editingTask.categoryId);
@@ -108,9 +115,9 @@ export const TaskModal: React.FC<Props> = ({
       setSubtasks([]);
     }
     setNewSubtask('');
-    setMode(editingTask?.startTime ? "Fixed time" : "Anytime");
+    setMode(editingTask?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
     setError('');
-  }, [defaultDate, defaultVisibility, editingTask, open]);
+  }, [defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
 
   // Default scoring is time-based: one Point per estimated minute.
   const numericEstimatedMinutes = typeof estimatedMinutes === 'number' ? estimatedMinutes : 0;
@@ -128,21 +135,6 @@ export const TaskModal: React.FC<Props> = ({
       setXpValue(isPrivateReligious ? 0 : Math.max(0, Math.round(numericEstimatedMinutes)));
     }
   }, [suggestion.xp, xpTouched, open, editingTask]);
-
-  React.useLayoutEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    const previousRootOverflow = root.style.overflow;
-    const previousOverflow = document.body.style.overflow;
-    root.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    return () => {
-      root.style.overflow = previousRootOverflow;
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open]);
-
-  if (!open) return null;
 
   const handleAddSubtask = () => {
     const trimmed = newSubtask.trim();
@@ -206,14 +198,9 @@ export const TaskModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none">
-      <div
-        role="dialog"
-        onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
-        aria-modal="true"
-        aria-label={editingTask ? 'Edit task' : 'Add task'}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
-      >
+    <DialogSheet open={open} onClose={onClose} label={editingTask ? 'Edit task' : 'Add task'} className="dq-task-sheet max-w-lg">
+      <form onSubmit={handleSubmit} className="dq-task-form">
+        <div className="px-5 pt-4 pb-3 sm:px-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -229,15 +216,16 @@ export const TaskModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        </div>
+        <div className="dq-task-form-body space-y-4 px-5 py-4 sm:px-6">
           <div>
-            <label htmlFor="task-title" className="sr-only">
+            <label htmlFor="task-title" className="dq-field-label mb-1">
               What do you need to do?
             </label>
             <input
               id="task-title"
               type="text"
-              autoFocus
+              data-initial-focus
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -250,7 +238,7 @@ export const TaskModal: React.FC<Props> = ({
             {error && <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
             <div>
               <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Date
@@ -264,42 +252,31 @@ export const TaskModal: React.FC<Props> = ({
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
               />
             </div>
-            <div>
-              <label htmlFor="task-priority" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Priority
-              </label>
-              <select
-                id="task-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
           </div>
 
-          {!isInbox && <>
+          {!isInbox && <div>
+            {scheduleTask && <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Find an opening automatically, or choose Fixed time to enter a start time yourself.</p>}
             <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               {['Anytime','Find a time','Fixed time'].map(option =>
                 <button key={option} type="button" aria-pressed={mode === option}
                   className="min-h-11 flex-1 rounded-lg text-xs font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
                   onClick={()=>{ setMode(option); setLocked(option === 'Fixed time'); setError(''); }}>{option}</button>)}
             </div>
-            {mode === 'Find a time' && <label className="flex items-center justify-between text-sm">
+            <Reveal open={mode === 'Find a time'}>
+              <fieldset disabled={mode !== 'Find a time'} className="space-y-2 px-1 pt-3 pb-1">
+              <label className="flex items-center justify-between gap-2 text-sm">
               How many minutes do you need?
               <input type="number" min={5} max={1440} required value={estimatedMinutes}
                 onChange={e=>{ setEstimatedMinutes(e.target.value === '' ? '' : Number(e.target.value)); setError(''); }}
                 className="min-h-11 w-24 rounded-xl border bg-transparent px-3"/>
-            </label>}
-            {mode === 'Find a time' && <p role="status" className="text-sm">{slot
+            </label>
+            <p role="status" className="text-sm">{slot
               ? slot.startTime + ' – ' + slot.endTime + ' · Fits your available hours'
-              : 'No free slot. Try another date or Anytime.'}</p>}
-            {mode === 'Fixed time' && (
-              <div className="grid grid-cols-2 gap-3">
+              : 'No free slot. Try another date or Anytime.'}</p>
+              </fieldset>
+            </Reveal>
+            <Reveal open={mode === 'Fixed time'}>
+              <fieldset disabled={mode !== 'Fixed time'} className="grid grid-cols-2 gap-3 px-1 pt-3 pb-1">
                 <div>
                   <label htmlFor="task-start" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Start time
@@ -324,17 +301,25 @@ export const TaskModal: React.FC<Props> = ({
                     className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
                   />
                 </div>
-              </div>
-            )}
-          </>}
-          <details className="group space-y-4">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl bg-teal-50 px-4 text-sm font-medium text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
-              {'Duration, notes & more'} · {visibility === 'family' ? 'Family' : 'Private'}
-              <ChevronDown className="size-4 group-open:rotate-180" />
+              </fieldset>
+            </Reveal>
+          </div>}
+          <details ref={details} className="group space-y-4">
+            <summary className="dq-button-secondary flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-4 text-sm font-semibold">
+              Task details · {visibility === 'family' ? 'Family' : 'Private'}
+              <ChevronDown className="size-4" aria-hidden="true" />
             </summary>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 items-start gap-3">
+            <label className="dq-field-label">Priority
+              <select className="dq-field" value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </label>
             <div>
-              <label htmlFor="task-category" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label htmlFor="task-category" className="dq-field-label mb-1">
                 Category
               </label>
               <select
@@ -370,7 +355,7 @@ export const TaskModal: React.FC<Props> = ({
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>}
-            <div className="col-span-2 sm:col-span-1">
+            <div>
               <label htmlFor="task-xp" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Points
               </label>
@@ -390,25 +375,6 @@ export const TaskModal: React.FC<Props> = ({
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400">{suggestion.reason}</p>
-
-          <div className="flex flex-wrap gap-4 pt-1 text-sm">
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <input type="checkbox" checked={isInbox} onChange={(e) => setIsInbox(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
-              <span>Save to Inbox</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isPrivateReligious}
-                onChange={(e) => {
-                  setIsPrivateReligious(e.target.checked);
-                  if (e.target.checked) setXpValue(0);
-                }}
-                className="h-4 w-4 rounded accent-teal-700"
-              />
-              <span>Only me (no Points)</span>
-            </label>
-          </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -451,11 +417,11 @@ export const TaskModal: React.FC<Props> = ({
               {/* Partial completion target */}
               <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3.5 space-y-3">
                 <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <input type="checkbox" checked={hasTarget} onChange={(e) => setHasTarget(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
+                  <input type="checkbox" checked={hasTarget} onChange={(e) => setHasTarget(e.target.checked)} aria-controls="task-progress-fields" />
                   <span>Measurable progress target (partial completion)</span>
                 </label>
-                {hasTarget && (
-                  <div className="grid grid-cols-3 gap-2">
+                <Reveal open={hasTarget} id="task-progress-fields">
+                  <fieldset disabled={!hasTarget} className="grid grid-cols-3 gap-2 p-1">
                     <div>
                       <label htmlFor="prog-cur" className="block text-[11px] text-slate-500 mb-1">Done</label>
                       <input id="prog-cur" type="number" min={0} value={currentAmount} onChange={(e) => setCurrentAmount(Number(e.target.value))} className="w-full min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 text-sm tabular-nums" />
@@ -468,8 +434,8 @@ export const TaskModal: React.FC<Props> = ({
                       <label htmlFor="prog-unit" className="block text-[11px] text-slate-500 mb-1">Unit</label>
                       <input id="prog-unit" type="text" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pages" maxLength={30} className="w-full min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 text-sm" />
                     </div>
-                  </div>
-                )}
+                  </fieldset>
+                </Reveal>
               </div>
 
               {/* Checklist / subtasks */}
@@ -544,12 +510,13 @@ export const TaskModal: React.FC<Props> = ({
                     onChange={(e) => setVisibility(e.target.checked ? 'family' : 'private')}
                     className="h-4 w-4 rounded accent-teal-700"
                   />
-                  <span>{visibility === 'family' ? 'Shared with family' : 'Only me'}</span>
+                  <span>Shared with family</span>
                 </label>
               </div>
           </details>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="dq-task-form-footer flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 pt-3 dark:border-slate-800 sm:px-6">
             {editingTask && onDelete ? (
               <button
                 type="button"
@@ -574,14 +541,13 @@ export const TaskModal: React.FC<Props> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-5 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+                className="dq-button-primary min-h-11 rounded-xl px-5 text-sm font-semibold text-white"
               >
                 {editingTask ? 'Save changes' : 'Add task'}
               </button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

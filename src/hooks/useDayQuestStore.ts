@@ -59,6 +59,7 @@ import type {
   FocusSession,
   Goal,
   Habit,
+  HabitSettings,
   InAppNotification,
   SharedFamilyTask,
   Task,
@@ -1164,6 +1165,32 @@ export function useDayQuestStore() {
   }, []);
 
   // --- Habits ---
+  const updateHabitDetails = useCallback((id: string, details: HabitSettings) => {
+    const title = details.title.trim().slice(0, 120);
+    const unit = details.unit.trim().slice(0, 30);
+    if (!title || !unit) return;
+    setState(prev => ({
+      ...prev,
+      habits: prev.habits.map(habit => habit.id === id ? {
+        ...habit,
+        title,
+        unit,
+        categoryId: details.categoryId,
+        scheduleType: details.scheduleType,
+        daysOfWeek: details.daysOfWeek,
+        weeklyTarget: Math.max(1, Math.min(7, Math.round(details.weeklyTarget || 1))),
+        dailyTarget: Math.max(1, Math.round(details.dailyTarget || 1)),
+        restDays: details.restDays,
+        paused: details.paused,
+        graceDays: Math.max(0, Math.min(7, Math.round(details.graceDays || 0))),
+        required: details.required,
+        missedPenaltyXp: Math.max(0, Math.round(details.missedPenaltyXp || 0)),
+        xpReward: Math.max(0, Math.round(details.xpReward || 0)),
+        isPrivateReligious: details.isPrivateReligious,
+      } : habit),
+    }));
+  }, []);
+
   const addHabit = useCallback(
     (habit: Omit<Habit, 'id' | 'ownerId' | 'todayProgress' | 'completionDates' | 'penalizedDates' | 'createdAt'>) => {
       const uid = state.profile?.uid || 'demo_user';
@@ -1656,6 +1683,7 @@ export function useDayQuestStore() {
         rewardFulfilled: false,
         status: 'active',
         progressByMember: {},
+        localOnly: true,
         createdAt: now,
         updatedAt: now,
       };
@@ -1669,6 +1697,31 @@ export function useDayQuestStore() {
     });
     showToast('Challenge launched', challenge.title);
   }, [showToast]);
+
+  const updateLocalChallenge = useCallback((id: string, patch: Pick<FamilyChallenge, 'title' | 'description' | 'deadline' | 'finalReward'>, checkpoint?: FamilyChallenge['milestones'][number]) => {
+    setState(prev => {
+      const { family, profile } = prev;
+      if (!family || !profile || !family.members.some(member => member.uid === profile.uid)) return prev;
+      return {
+        ...prev,
+        family: {
+          ...family,
+          challenges: family.challenges.map(challenge => {
+            if (challenge.id !== id || challenge.status !== 'active' || (!profile.isDemoUser && !challenge.localOnly)) return challenge;
+            const milestones = challenge.milestones ?? [];
+            if (checkpoint && (checkpoint.target <= challenge.currentAmount || checkpoint.target >= challenge.targetAmount ||
+                milestones.some(milestone => milestone.target === checkpoint.target))) return challenge;
+            return {
+              ...challenge,
+              ...patch,
+              milestones: checkpoint ? [...milestones, checkpoint].sort((a, b) => a.target - b.target) : milestones,
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        },
+      };
+    });
+  }, []);
 
   const updateChallengeReward = useCallback(
     (challengeId: string, patch: { rewardClaimed?: boolean; rewardFulfilled?: boolean; milestoneId?: string; milestoneClaimed?: boolean; milestoneFulfilled?: boolean }) => {
@@ -1821,6 +1874,7 @@ export function useDayQuestStore() {
     toggleMilestone,
     deleteGoal,
     addHabit,
+    updateHabitDetails,
     incrementHabit,
     toggleHabitPause,
     deleteHabit,
@@ -1835,6 +1889,7 @@ export function useDayQuestStore() {
     toggleSharedTask,
     deleteSharedTask,
     addChallenge,
+    updateLocalChallenge,
     updateChallengeReward,
     updateFamilyRules,
     markAllNotificationsRead,

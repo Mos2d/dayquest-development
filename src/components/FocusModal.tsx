@@ -1,3 +1,5 @@
+import { DialogSheet } from './DialogSheet';
+import { Reveal } from './Reveal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { FOCUS_PRESETS } from '../lib/constants';
@@ -52,11 +54,9 @@ export const FocusModal: React.FC<Props> = ({
         if (timer.phase === 'focus') {
           onCompleteSession(timer.focusMinutes, timer.shortBreakMinutes, timer.selectedTaskId || undefined);
           const nextCycle = timer.completedSessionsInCycle + 1;
-          const goLong = nextCycle % timer.sessionsBeforeLongBreak === 0;
-          const nextPhase = goLong ? 'long_break' : 'short_break';
-          const nextSecs = (goLong ? timer.longBreakMinutes : timer.shortBreakMinutes) * 60;
+          const nextSecs = timer.shortBreakMinutes * 60;
           onUpdateTimer({
-            phase: nextPhase,
+            phase: 'short_break',
             completedSessionsInCycle: nextCycle,
             running: timer.autoTransition,
             targetEndTimestamp: timer.autoTransition ? Date.now() + nextSecs * 1000 : null,
@@ -86,8 +86,6 @@ export const FocusModal: React.FC<Props> = ({
     () => sessions.reduce((a, s) => a + s.focusMinutes, 0),
     [sessions]
   );
-
-  if (!open) return null;
 
   const mins = Math.floor(remainingSeconds / 60);
   const secs = remainingSeconds % 60;
@@ -146,17 +144,11 @@ export const FocusModal: React.FC<Props> = ({
   const activeTasks = tasks.filter((t) => t.status !== 'done' && t.status !== 'archived');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Focus timer"
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-2xl space-y-5"
-      >
+    <DialogSheet open={open} onClose={onClose} label="Focus timer" className="max-w-lg p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-              {timer.phase === 'focus' ? 'Focus session' : timer.phase === 'short_break' ? 'Short break' : 'Long break'}
+              {timer.phase === 'focus' ? 'Focus session' : 'Break'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {focusToday} min today · {focusTotal} min total
@@ -174,6 +166,7 @@ export const FocusModal: React.FC<Props> = ({
             <button
               type="button"
               aria-label="Close focus timer"
+            data-initial-focus
               onClick={onClose}
               className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
@@ -201,14 +194,16 @@ export const FocusModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setShowCustom((v) => !v)}
+            aria-expanded={showCustom}
+            aria-controls="custom-focus-duration"
             className="min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium text-slate-600 dark:text-slate-400"
           >
             Custom
           </button>
         </div>
 
-        {showCustom && (
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-3 text-xs">
+        <Reveal open={showCustom} id="custom-focus-duration">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-3 text-sm">
             <label>
               Focus (m)
               <input
@@ -231,19 +226,8 @@ export const FocusModal: React.FC<Props> = ({
                 className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 tabular-nums"
               />
             </label>
-            <label>
-              Long (m)
-              <input
-                type="number"
-                min={5}
-                max={60}
-                value={timer.longBreakMinutes}
-                onChange={(e) => onUpdateTimer({ longBreakMinutes: Math.max(5, Number(e.target.value)) })}
-                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 tabular-nums"
-              />
-            </label>
           </div>
-        )}
+        </Reveal>
 
         {/* Circular SVG countdown */}
         <div className="relative mx-auto flex h-60 w-60 items-center justify-center">
@@ -354,7 +338,6 @@ export const FocusModal: React.FC<Props> = ({
             </ul>
           </div>
         )}
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

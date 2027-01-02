@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -15,6 +16,7 @@ import { parseTimeToMinutes, formatMinutesToTime, buildGoogleCalendarUrl, detect
 import type { Category, Goal, Task } from '../types/dayquest';
 
 interface Props {
+  initialMode?: CalMode;
   tasks: Task[];
   goals: Goal[];
   categories: Category[];
@@ -29,6 +31,7 @@ interface Props {
 type CalMode = 'day' | 'week' | 'month';
 
 export const CalendarView: React.FC<Props> = ({
+  initialMode = 'week',
   tasks,
   goals,
   categories,
@@ -39,7 +42,7 @@ export const CalendarView: React.FC<Props> = ({
   onEditTask,
   onQuickAddForDate,
 }) => {
-  const [mode, setMode] = useState<CalMode>('week');
+  const [mode, setMode] = useState<CalMode>(initialMode);
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [movingTask, setMovingTask] = useState<Task | null>(null);
   const [moveDate, setMoveDate] = useState('');
@@ -148,7 +151,7 @@ export const CalendarView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5 animate-dq-fade-up">
+    <div className="space-y-5 animate-dq-fade-up dq-stagger">
       {/* Header & view switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -255,7 +258,7 @@ export const CalendarView: React.FC<Props> = ({
 
       {/* DAY VIEW */}
       {mode === 'day' && (
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3">
+        <section className="dq-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               {format(anchorDate, 'EEEE, MMM d')}
@@ -408,8 +411,8 @@ export const CalendarView: React.FC<Props> = ({
 
       {/* MONTH VIEW */}
       {mode === 'month' && (
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 overflow-x-auto">
-          <div className="grid grid-cols-7 gap-1 min-w-[520px]">
+        <div className="dq-card p-2 sm:p-4">
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
               <div key={d} className="pb-2 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {d}
@@ -428,7 +431,8 @@ export const CalendarView: React.FC<Props> = ({
                     setAnchorDate(day);
                     setMode('day');
                   }}
-                  className={`min-h-[78px] rounded-xl border p-1.5 text-left flex flex-col gap-1 transition-colors ${
+                  aria-label={`${format(day, 'EEEE, MMMM d')}, ${dayTasks.length} ${dayTasks.length === 1 ? 'task' : 'tasks'}`}
+                  className={`min-h-10 lg:min-h-[78px] min-w-0 rounded-lg border p-1 lg:p-1.5 text-left flex flex-col gap-1 transition-colors ${
                     isToday
                       ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-950/25'
                       : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -437,17 +441,18 @@ export const CalendarView: React.FC<Props> = ({
                   <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
                     {format(day, 'd')}
                   </span>
+                  {dayTasks.length > 0 && <span aria-hidden="true" className="text-xs leading-none text-teal-700 dark:text-teal-300 lg:hidden">{dayTasks.length}</span>}
                   {dayTasks.slice(0, 2).map((t) => (
                     <span
                       key={t.id}
-                      className="truncate rounded px-1 py-0.5 text-[10px] font-medium text-white"
+                      className="hidden max-w-full truncate rounded px-1 py-0.5 text-xs font-medium text-white lg:block"
                       style={{ backgroundColor: categoryMap.get(t.categoryId)?.color || '#0F766E' }}
                     >
                       {t.title}
                     </span>
                   ))}
                   {dayTasks.length > 2 && (
-                    <span className="text-[10px] text-slate-500 tabular-nums">+{dayTasks.length - 2} more</span>
+                    <span className="hidden text-xs text-slate-500 tabular-nums lg:block">+{dayTasks.length - 2} more</span>
                   )}
                 </button>
               );
@@ -458,13 +463,7 @@ export const CalendarView: React.FC<Props> = ({
 
       {/* Touch-friendly reschedule modal */}
       {movingTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Reschedule task"
-            className="w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl"
-          >
+        <DialogSheet open onClose={() => setMovingTask(null)} label="Move task" className="max-w-sm p-5 sm:p-6">
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
                 Reschedule
@@ -530,8 +529,7 @@ export const CalendarView: React.FC<Props> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </DialogSheet>
       )}
     </div>
   );

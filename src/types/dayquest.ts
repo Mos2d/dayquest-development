@@ -103,6 +103,10 @@ export interface Goal {
   updatedAt: string;
 }
 
+export type HabitSettings = Pick<Habit, 'title' | 'unit' | 'categoryId' | 'scheduleType' | 'daysOfWeek' |
+  'weeklyTarget' | 'dailyTarget' | 'restDays' | 'paused' | 'graceDays' | 'required' |
+  'missedPenaltyXp' | 'xpReward' | 'isPrivateReligious'>;
+
 export interface Habit {
   id: string;
   ownerId: string;
@@ -277,6 +281,7 @@ export interface FamilyChallenge {
   rewardFulfilled: boolean;
   status: 'active' | 'completed';
   progressByMember: Record<string, number>;
+  localOnly?: boolean;
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;

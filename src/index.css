@@ -7,6 +7,30 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --dq-ink: #17252b;
+  --dq-muted: #50636a;
+  --dq-canvas: #f4f8f7;
+  --dq-surface: #ffffff;
+  --dq-line: #dce8e5;
+  --dq-brand: #08746d;
+  --dq-brand-strong: #05635e;
+  --dq-brand-soft: #e4f5f1;
+  --dq-accent: #f3b74c;
+  --dq-radius-card: 1.25rem;
+  --dq-shadow-card: 0 10px 30px rgba(24, 73, 69, 0.07);
+  --dq-shadow-float: 0 18px 50px rgba(20, 55, 53, 0.16);
+}
+
+.dark {
+  color-scheme: dark;
+  --dq-ink: #eff6f5;
+  --dq-muted: #aebdbf;
+  --dq-surface: #161b22;
+  --dq-line: #33424b;
+  --dq-brand-soft: #173039;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -15,7 +39,13 @@
     overflow-x: hidden;
   }
 
-  body { margin: 0; min-width: 320px; overflow-x: hidden; }
+  body {
+    margin: 0;
+    min-width: 320px;
+    overflow-x: hidden;
+    color: var(--dq-ink);
+    background: var(--dq-canvas);
+  }
 
   /* Prevent iOS Safari from zooming form controls smaller than 16px. */
   input, textarea, select, button { font-size: 16px; }
@@ -39,6 +69,97 @@
   .pt-safe {
     padding-top: env(safe-area-inset-top);
   }
+}
+
+@layer components {
+  .dq-shell {
+    min-height: 100dvh;
+    background:
+      radial-gradient(circle at 75% -10%, rgba(189, 238, 226, 0.32), transparent 34rem),
+      var(--dq-canvas);
+  }
+
+  .dark .dq-shell { background: #0d1117; }
+
+  .dq-sidebar {
+    background: rgba(255, 255, 255, 0.84);
+    border-color: var(--dq-line);
+    box-shadow: 12px 0 40px rgba(36, 83, 79, 0.03);
+  }
+
+  .dark .dq-sidebar { background: rgba(22, 27, 34, 0.9); border-color: #26313d; }
+
+  .dq-topbar {
+    border-color: rgba(220, 232, 229, 0.9);
+    background: rgba(255, 255, 255, 0.78);
+  }
+
+  .dark .dq-topbar { border-color: #26313d; background: rgba(13, 17, 23, 0.82); }
+
+  .dq-main { max-width: 76rem; }
+
+  .dq-card {
+    border: 1px solid var(--dq-line);
+    border-radius: var(--dq-radius-card);
+    background: var(--dq-surface);
+    box-shadow: var(--dq-shadow-card);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+
+  .dark .dq-card { border-color: #26313d; background: #161b22; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16); }
+
+  .dq-card-interactive:hover {
+    border-color: #a6d2cb;
+    box-shadow: 0 14px 34px rgba(24, 73, 69, 0.11);
+    transform: translateY(-1px);
+  }
+
+  .dq-button-primary,
+  .dq-button-secondary,
+  .dq-icon-button {
+    transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .dq-button-primary:active,
+  .dq-button-secondary:active,
+  .dq-icon-button:active { transform: scale(0.97); }
+
+  .dq-button-primary {
+    background: var(--dq-brand);
+    box-shadow: 0 5px 14px rgba(8, 127, 120, 0.2);
+  }
+
+  .dq-button-primary:hover { background: var(--dq-brand-strong); box-shadow: 0 8px 18px rgba(8, 127, 120, 0.26); }
+
+  .dq-button-secondary { border-color: #b9ddd6; background: var(--dq-brand-soft); color: #075e59; }
+  .dq-button-secondary:hover { background: #d5eee8; }
+  .dark .dq-button-secondary { background: var(--dq-brand-soft); color: #a6eee1; border-color: #375b5d; }
+  .dark .dq-button-secondary:hover { background: #214650; }
+
+  .dq-icon-button { min-width: 2.75rem; min-height: 2.75rem; }
+
+  .dq-mobile-nav { box-shadow: 0 -10px 28px rgba(36, 83, 79, 0.08); }
+  .dq-fab { box-shadow: var(--dq-shadow-float), 0 0 0 5px rgba(255,255,255,.76); }
+
+  .dq-overlay { animation: dq-overlay-in 180ms ease both; }
+  .dq-sheet { animation: dq-sheet-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .dq-popover { animation: dq-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: top right; }
+
+  .dq-stagger > * { animation: dq-fade-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .dq-stagger > *:nth-child(2) { animation-delay: 35ms; }
+  .dq-stagger > *:nth-child(3) { animation-delay: 70ms; }
+  .dq-stagger > *:nth-child(4) { animation-delay: 105ms; }
+  .dq-stagger > *:nth-child(5) { animation-delay: 140ms; }
+
+  @media (max-width: 639px) {
+    .dq-card { border-radius: 1rem; }
+    .dq-main { padding-left: 1rem; padding-right: 1rem; }
+    .dq-sheet { max-height: 94dvh; }
+  }
+
+  @keyframes dq-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dq-sheet-in { from { opacity: 0; transform: translateY(24px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes dq-popover-in { from { opacity: 0; transform: scale(.96) translateY(-5px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 }
 
 /* Smooth compositor-only transitions */
@@ -80,6 +201,347 @@
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+/* Shared interaction defaults, including native controls and modal top-layer behavior. */
+.dq-shell :where(main h1) {
+  font-size: clamp(1.625rem, 1.35rem + 1.1vw, 2.25rem);
+  line-height: 1.18;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.dq-shell :where(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #08746d;
+  outline-offset: 3px;
+}
+
+.dark .dq-shell :where(button, input, select, textarea, summary):focus-visible {
+  outline-color: #6bd9c9;
+}
+
+.dq-shell :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.dq-shell :where(form, .dq-dialog) :where(input.border:not([type="checkbox"], [type="radio"]), select.border, textarea.border) {
+  border-color: var(--dq-line);
+  background-color: color-mix(in srgb, var(--dq-surface), var(--dq-muted) 4%);
+}
+.dq-shell input[type="checkbox"] { accent-color: var(--dq-brand); flex-shrink: 0; }
+.dq-shell :where(select) { cursor: pointer; }
+.dq-shell :where(label):has(> input[type="checkbox"]) { min-height: 2.75rem; }
+.dq-shell label:has(> input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  line-height: 1.35;
+}
+
+.dq-task-meta:not(:empty) { margin-top: .2rem; }
+.dq-task-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .75rem;
+  color: white;
+}
+.dq-task-check::before {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--dq-muted);
+  border-radius: .375rem;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.dq-task-check:hover::before { border-color: var(--dq-brand); background: var(--dq-brand-soft); }
+.dq-task-check[data-done="true"]::before { background: var(--dq-brand); border-color: var(--dq-brand); }
+.dq-task-check svg { z-index: 1; }
+.dq-task-actions {
+  margin: auto;
+  min-width: 9rem;
+  padding: .25rem;
+  border: 1px solid var(--dq-line);
+  border-radius: .875rem;
+  background: var(--dq-surface);
+  color: var(--dq-ink);
+  box-shadow: var(--dq-shadow-float);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 150ms ease, transform 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.dq-task-actions:popover-open { opacity: 1; transform: none; }
+@starting-style {
+  .dq-task-actions:popover-open { opacity: 0; transform: translateY(-4px); }
+}
+@supports (position-area: block-end span-inline-start) {
+  .dq-task-actions {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    justify-self: end;
+    margin: .25rem 0;
+  }
+}
+.dq-shell :where(button[role="tab"], button[aria-pressed]) { touch-action: manipulation; }
+.dq-shell [role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px var(--dq-brand); }
+.dq-shell :where(summary svg) { transition: rotate 160ms ease; }
+.dq-shell details[open] > summary > svg { rotate: 180deg; }
+.dq-shell :where(summary) { list-style-position: inside; }
+
+/* Keep native disclosure semantics and animate the content, not a guessed max-height. */
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+  .dq-shell details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+  .dq-shell details[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+.dq-fab {
+  transition: background-color 150ms ease, translate 180ms ease, scale 150ms ease, box-shadow 180ms ease;
+  touch-action: manipulation;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dq-fab:hover { translate: 0 -3px; background-color: var(--dq-brand-strong); }
+}
+.dq-fab:active { translate: 0; scale: .92; }
+
+.dq-shell :where(input[type="date"], input[type="time"], select) {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dq-shell input[type="number"] { inline-size: min(100%, 6rem); }
+.dq-shell input[type="date"] { inline-size: min(100%, 13rem); }
+
+/* Opt into the browser's styleable picker where available. Else retain the native picker. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .dq-shell select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 2.75rem;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .dq-shell select:not([multiple], [size]),
+  .dq-shell select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  .dq-shell select::picker(select) {
+    margin-block: .35rem;
+    max-block-size: min(18rem, 45dvh);
+    padding: .25rem;
+    border: 1px solid var(--dq-line);
+    border-radius: .875rem;
+    background: var(--dq-surface);
+    color: var(--dq-ink);
+    box-shadow: var(--dq-shadow-float);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 150ms ease, transform 170ms ease,
+      display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .dq-shell select:open::picker(select) { opacity: 1; transform: none; }
+  .dq-shell select::picker-icon {
+    content: "";
+    flex: 0 0 .45rem;
+    height: .45rem;
+    border: solid var(--dq-muted);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    transition: rotate 160ms ease;
+  }
+  .dq-shell select:open::picker-icon { rotate: 225deg; }
+  .dq-shell select option {
+    min-block-size: 2.5rem;
+    padding: .45rem .65rem;
+    border-radius: .625rem;
+    font: inherit;
+  }
+  .dq-shell select option:is(:checked, :focus-visible, :hover):not(:disabled) {
+    background: var(--dq-brand-soft);
+    color: var(--dq-ink);
+  }
+  @starting-style {
+    .dq-shell select:open::picker(select) { opacity: 0; transform: translateY(-4px); }
+  }
+}
+
+.reduce-motion details::details-content { transition: none; }
+.reduce-motion select::picker(select) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dq-shell details::details-content { transition: none; }
+  .dq-shell select::picker(select) { transition: none; }
+}
+
+.dq-field-label { display: block; font-size: .875rem; font-weight: 600; color: var(--dq-muted); }
+.dq-field {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--dq-line);
+  border-radius: .75rem;
+  color: var(--dq-ink);
+  background: var(--dq-surface);
+}
+.dq-field-label .dq-field { margin-top: .25rem; font-weight: 400; }
+.dq-shell :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  box-sizing: border-box;
+  background-clip: padding-box;
+}
+.dq-shell select:not([multiple], [size]) {
+  padding-inline: .75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dq-shell input:not(:focus):is([type="text"], [type="search"], [type="email"], :not([type])) {
+  text-overflow: ellipsis;
+}
+.dq-shell select selectedcontent {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dq-shell label > input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--dq-muted);
+  border-radius: .375rem;
+  background: var(--dq-surface);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.dq-shell label > input[type="checkbox"]:checked {
+  background: var(--dq-brand);
+  border-color: var(--dq-brand);
+}
+.dq-shell label > input[type="checkbox"]::before {
+  content: "";
+  width: .55rem;
+  height: .32rem;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 150ms ease;
+}
+.dq-shell label > input[type="checkbox"]:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+@media (forced-colors: active) {
+  .dq-shell label > input[type="checkbox"] { appearance: auto; }
+  .dq-shell label > input[type="checkbox"]::before { content: none; }
+}
+.dq-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 220ms ease, opacity 160ms ease;
+}
+.dq-reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.dq-reveal-content { min-block-size: 0; overflow: clip; }
+.dq-quiet-action, .dq-section-link {
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.dq-quiet-action:hover, .dq-section-link:hover {
+  background: var(--dq-brand-soft);
+  color: var(--dq-ink);
+}
+.dq-quiet-action:active, .dq-section-link:active { transform: scale(.98); }
+.dq-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  padding-inline: .375rem;
+  border-radius: .625rem;
+  text-align: start;
+}
+.dq-section-link svg { flex-shrink: 0; color: var(--dq-muted); }
+.dq-today-list {
+  overflow: hidden;
+  border: 1px solid var(--dq-line);
+  border-radius: var(--dq-radius-card);
+  background: var(--dq-surface);
+  box-shadow: var(--dq-shadow-card);
+}
+.dq-today-list > * + *, .dq-today-dividers > * {
+  border-top: 1px solid var(--dq-line);
+}
+.dq-today-row {
+  min-width: 0;
+  padding: .625rem .875rem;
+  transition: background-color 150ms ease;
+}
+.dq-today-row:focus-within { background: var(--dq-brand-soft); }
+@media (hover: hover) {
+  .dq-today-row:hover { background: var(--dq-brand-soft); }
+}
+.dq-today-list :focus-visible { outline-offset: -2px; }
+.dq-reveal[data-open="true"] .dq-reveal-content { overflow-clip-margin: 4px; }
+.dq-priority { color: #9b480d; font-size: .8125rem; font-weight: 650; text-transform: capitalize; }
+.dark .dq-priority { color: #ffc27c; }
+
+.dq-reminders {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 150ms ease, transform 150ms ease, visibility 150ms;
+}
+.dq-reminders[data-open="true"] { visibility: visible; opacity: 1; transform: none; }
+
+.dq-dialog {
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 2rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1rem 5rem;
+  border: 1px solid var(--dq-line);
+  border-radius: 1.5rem;
+  background: var(--dq-surface);
+  color: var(--dq-ink);
+  box-shadow: var(--dq-shadow-float);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 160ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+
+.dq-dialog[open] { opacity: 1; transform: none; }
+.dq-dialog.dq-task-sheet { overflow: hidden; padding: 0; }
+.dq-task-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 90dvh; }
+.dq-task-form-body { overflow-y: auto; overscroll-behavior: contain; }
+.dq-task-form-footer { background: var(--dq-surface); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+@media (max-width: 639px) {
+  .dq-task-form { max-height: 94dvh; }
+}
+.dq-dialog::backdrop { background: rgb(10 22 25 / .54); transition: background-color 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+.dq-dialog:not([open])::backdrop { background: transparent; }
+html:has(.dq-dialog[open]) { overflow: hidden; }
+
+@starting-style {
+  .dq-dialog[open] { opacity: 0; transform: translateY(10px); }
+  .dq-dialog[open]::backdrop { background: transparent; }
+}
+
+@media (max-width: 639px) {
+  .dq-dialog { margin: auto auto 0; width: 100%; max-height: 94dvh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  .dq-shell :where(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 1rem; }
+}
+
+.reduce-motion .dq-dialog::backdrop { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dq-dialog::backdrop { transition: none; }
 }
 
 /* Clean scrollbars */

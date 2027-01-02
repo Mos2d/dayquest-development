@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -38,14 +38,33 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
 export default function App() {
   const store = useDayQuestStore();
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [goalsStart, setGoalsStart] = useState<'goals' | 'habits'>('goals');
+  const [calendarStart, setCalendarStart] = useState<'day' | 'week' | 'month'>('week');
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab]);
+  const navigateTab = (tab: NavTab) => {
+    if (tab !== activeTab) {
+      setGoalsStart('goals');
+      setCalendarStart('week');
+      setActiveTab(tab);
+    }
+  };
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [scheduleTask, setScheduleTask] = useState(false);
   const [defaultTaskDate, setDefaultTaskDate] = useState<string | undefined>(undefined);
   const [focusOpen, setFocusOpen] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notificationTrigger = useRef<HTMLButtonElement>(null);
+
+  const closeNotifications = () => {
+    setNotifOpen(false);
+    notificationTrigger.current?.focus();
+  };
 
   if (!store.profile) {
     return (
@@ -60,12 +79,14 @@ export default function App() {
 
   const openQuickAdd = (dateIso?: string) => {
     setEditingTask(null);
+    setScheduleTask(false);
     setDefaultTaskDate(dateIso);
     setTaskModalOpen(true);
   };
 
-  const openEditTask = (task: Task) => {
+  const openEditTask = (task: Task, schedule = false) => {
     setEditingTask(task);
+    setScheduleTask(schedule);
     setDefaultTaskDate(task.dueDate || undefined);
     setTaskModalOpen(true);
   };
@@ -89,9 +110,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 flex">
+    <div className="dq-shell text-slate-900 dark:bg-[#0D1117] dark:text-slate-100 flex">
       {/* Desktop sidebar rail */}
-      <aside className="hidden md:flex md:w-64 lg:w-68 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] sticky top-0 h-screen p-5 justify-between">
+      <aside className="dq-sidebar hidden md:flex md:w-64 lg:w-68 shrink-0 flex-col border-r sticky top-0 h-screen p-5 justify-between">
         <div className="space-y-6">
           <div className="px-2">
             <span className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -107,7 +128,7 @@ export default function App() {
                   key={id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => navigateTab(id)}
                   className={`w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-teal-50 dark:bg-teal-900/25 text-teal-800 dark:text-teal-200'
@@ -125,7 +146,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openQuickAdd()}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+              className="dq-button-primary w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Add task</span>
@@ -133,7 +154,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 text-sm font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-100/70 dark:hover:bg-teal-900/35 transition-colors"
+              className="dq-button-secondary w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors"
             >
               <Sparkles className="h-4 w-4" />
               <span>Assistant</span>
@@ -175,7 +196,7 @@ export default function App() {
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Compact sticky top header (<= 56px tall for mobile sticky cap) */}
-        <header className="sticky top-0 z-30 h-14 flex items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-[#0D1117]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-safe">
+        <header className="dq-topbar sticky top-0 z-30 h-14 flex items-center justify-between gap-4 border-b backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-safe">
           <div className="flex items-center gap-3 min-w-0">
             <span className="md:hidden font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               DayQuest
@@ -185,12 +206,14 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 relative">
+          <div className="flex items-center gap-1.5 relative" onKeyDown={(event) => {
+            if (event.key === 'Escape' && notifOpen) closeNotifications();
+          }}>
             <button
               type="button"
               aria-label="Open AI assistant"
               onClick={() => setAiOpen(true)}
-              className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30"
+              className="dq-icon-button dq-button-secondary md:hidden flex items-center justify-center rounded-xl"
             >
               <Sparkles className="h-5 w-5" />
             </button>
@@ -205,6 +228,9 @@ export default function App() {
             <button
               type="button"
               aria-label="Notifications"
+              ref={notificationTrigger}
+              aria-expanded={notifOpen}
+              aria-controls="notification-panel"
               onClick={() => {
                 setNotifOpen((v) => !v);
                 if (!notifOpen) store.markAllNotificationsRead();
@@ -231,11 +257,10 @@ export default function App() {
             </button>
 
             {/* Notifications popover */}
-            {notifOpen && (
-              <div className="absolute right-0 top-12 w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
+              <div id="notification-panel" inert={!notifOpen} data-open={notifOpen} className="dq-reminders absolute right-0 top-12 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <span className="font-display text-sm font-semibold">Reminders</span>
-                  <button type="button" onClick={() => setNotifOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">
+                  <button type="button" onClick={closeNotifications} className="min-h-11 px-2 text-sm text-slate-600 hover:text-slate-800 dark:text-slate-300">
                     Close
                   </button>
                 </div>
@@ -252,12 +277,11 @@ export default function App() {
                   </ul>
                 )}
               </div>
-            )}
           </div>
         </header>
 
         {/* Scrollable main workspace */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+        <main className="dq-main flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-36 md:pb-24">
           {store.syncMessage && (
             <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
               {store.syncMessage}
@@ -273,11 +297,15 @@ export default function App() {
               onToggleTask={store.toggleTaskComplete}
               onUpdateProgress={store.updateTaskProgress}
               onEditTask={openEditTask}
-              onPostponeTask={store.postponeTaskToTomorrow}
+              onScheduleTask={task => openEditTask(task, true)}
               onQuickAdd={() => openQuickAdd()}
+              onOpenTasks={() => navigateTab('tasks')}
+              onOpenCalendar={day => { setCalendarStart(day ? 'day' : 'month'); setActiveTab('calendar'); }}
+              onOpenHabits={() => { setGoalsStart('habits'); setActiveTab('goals'); }}
               onOpenFocus={openFocusForTask}
               onOpenAi={() => setPlanning(true)}
               onIncrementHabit={store.incrementHabit}
+              onUpdateHabitDetails={store.updateHabitDetails}
             />
           )}
 
@@ -298,6 +326,7 @@ export default function App() {
 
           {activeTab === 'calendar' && (
             <CalendarView
+              initialMode={calendarStart}
               tasks={store.tasks}
               goals={store.goals}
               categories={store.categories}
@@ -314,6 +343,7 @@ export default function App() {
 
           {activeTab === 'goals' && (
             <GoalsView
+              initialTab={goalsStart}
               goals={store.goals}
               habits={store.habits}
               categories={store.categories}
@@ -342,6 +372,7 @@ export default function App() {
               onToggleSharedTask={store.toggleSharedTask}
               onDeleteSharedTask={store.deleteSharedTask}
               onAddChallenge={store.addChallenge}
+              onUpdateLocalChallenge={store.updateLocalChallenge}
               onUpdateChallengeReward={store.updateChallengeReward}
               onUpdateRules={store.updateFamilyRules}
               onUpdateProfile={store.updateProfile}
@@ -353,7 +384,7 @@ export default function App() {
       {/* Fixed 5-tab mobile bottom navigation bar (<= 64px height) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
+        className="dq-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
       >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
@@ -362,7 +393,7 @@ export default function App() {
               key={id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => setActiveTab(id)}
+              onClick={() => navigateTab(id)}
               className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 transition-colors ${
                 active ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
               }`}
@@ -374,24 +405,25 @@ export default function App() {
         })}
       </nav>
 
-      {/* Persistent assistant entry point, positioned above mobile navigation. */}
+      {/* Persistent planner shortcut, above the navigation on mobile. */}
       <button
         type="button"
-        aria-label="Plan my day"
+        aria-label="Open day planner"
         onClick={() => setPlanning(true)}
-        className="md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-teal-900/20 ring-4 ring-white/80 dark:ring-[#0D1117]/80"
+        className="dq-fab fixed right-4 bottom-[5.25rem] md:bottom-6 md:right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
         <Sparkles className="h-5 w-5" />
       </button>
 
       {/* Modals & drawers */}
-      {planning && <DayPlanner tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>}
+      <DayPlanner open={planning} tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>
       <TaskModal
         tasks={store.tasks}
         preferences={store.preferences}
         open={taskModalOpen}
         onClose={() => setTaskModalOpen(false)}
         editingTask={editingTask}
+        scheduleTask={scheduleTask}
         categories={store.categories}
         goals={store.goals}
         defaultDate={defaultTaskDate}

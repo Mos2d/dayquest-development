@@ -35,5 +35,9 @@ jobs:
         run: bun run test:rules
       - name: Production build
         run: bun run build
-      - name: Browser/mobile smoke checks
+      - name: Production bundle smoke checks
         run: bun run test:smoke
+      - name: Install Chromium for browser smoke tests
+        run: bunx --no-install playwright install --with-deps chromium
+      - name: Browser/mobile smoke tests
+        run: bun run test:browser

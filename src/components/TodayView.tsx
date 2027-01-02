@@ -1,6 +1,9 @@
+import { DialogSheet } from './DialogSheet';
+import { HabitSettingsSheet } from './HabitSettingsSheet';
+import { Reveal } from './Reveal';
 import React, { useMemo, useState } from 'react';
 import {
-  CalendarClock,
+  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -13,10 +16,10 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { calculateHabitStreak, computeLevelInfo, formatTimeDisplay } from '../lib/logic';
+import { calculateHabitStreak, formatTimeDisplay } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import { readOrder, sortAnytime } from '../lib/taskOrder';
-import type { Category, Habit, Task, UserProfile, XpTransaction } from '../types/dayquest';
+import type { Category, Habit, HabitSettings, Task, UserProfile, XpTransaction } from '../types/dayquest';
 
 interface Props {
   profile: UserProfile;
@@ -27,11 +30,15 @@ interface Props {
   onToggleTask: (id: string) => void;
   onUpdateProgress: (id: string, amount: number) => void;
   onEditTask: (task: Task) => void;
-  onPostponeTask: (id: string) => void;
+  onScheduleTask: (task: Task) => void;
   onQuickAdd: () => void;
+  onOpenTasks: () => void;
+  onOpenCalendar: (day: boolean) => void;
+  onOpenHabits: () => void;
   onOpenFocus: (taskId?: string) => void;
   onOpenAi: (initialMode?: string) => void;
   onIncrementHabit: (habitId: string, delta?: number) => void;
+  onUpdateHabitDetails: (id: string, details: HabitSettings) => void;
 }
 
 export const TodayView: React.FC<Props> = ({
@@ -43,14 +50,20 @@ export const TodayView: React.FC<Props> = ({
   onToggleTask,
   onUpdateProgress,
   onEditTask,
-  onPostponeTask,
+  onScheduleTask,
   onQuickAdd,
+  onOpenTasks,
+  onOpenCalendar,
+  onOpenHabits,
   onOpenFocus,
   onOpenAi,
   onIncrementHabit,
+  onUpdateHabitDetails,
 }) => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [habitEditorOpen, setHabitEditorOpen] = useState(false);
+  const [habitDraft, setHabitDraft] = useState<Habit | null>(null);
   const [taskSort, setTaskSort] = useState<'custom' | 'priority' | 'title'>('custom');
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const today = getTodayIso();
@@ -110,8 +123,6 @@ export const TodayView: React.FC<Props> = ({
     [today, xpTransactions]
   );
 
-  const levelInfo = computeLevelInfo(profile.totalXp);
-
   const [temporary, setTemporary] = useState(false);
   const reorderTask = (id: string, target: number) => {
     const ids = unscheduledToday.map(t => t.id);
@@ -129,7 +140,7 @@ export const TodayView: React.FC<Props> = ({
     }
   };
 
-  const renderTaskRow = (task: Task, compact = false, reorderable = false) => {
+  const renderTaskRow = (task: Task, reorderable = false) => {
     const done = task.status === 'done';
     const hasProgress = Boolean(task.targetAmount && task.targetAmount > 0);
     const pct = hasProgress ? Math.min(100, Math.round(((task.currentAmount || 0) / task.targetAmount!) * 100)) : 0;
@@ -145,11 +156,9 @@ export const TodayView: React.FC<Props> = ({
           setDraggedTaskId(null);
         }}
         onDragEnd={() => setDraggedTaskId(null)}
-        className={`group flex flex-col gap-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] px-4 transition-colors hover:border-slate-300 dark:hover:border-slate-700 ${
-          compact ? 'py-3' : 'py-3.5'
-        }`}
+        className="dq-today-row group flex flex-col gap-2"
       >
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           {reorderable && unscheduledToday.length > 1 && (
             <span draggable title="Drag to reorder" className="cursor-grab py-1 text-slate-400"
               onDragStart={event => {
@@ -164,11 +173,8 @@ export const TodayView: React.FC<Props> = ({
             type="button"
             aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
             onClick={() => onToggleTask(task.id)}
-            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-              done
-                ? 'border-teal-700 bg-teal-700 text-white'
-                : 'border-slate-300 dark:border-slate-600 hover:border-teal-600'
-            }`}
+            className="dq-task-check"
+            data-done={done}
           >
             {done && <Check className="h-3.5 w-3.5" />}
           </button>
@@ -178,40 +184,13 @@ export const TodayView: React.FC<Props> = ({
             onClick={() => onEditTask(task)}
             className="flex-1 min-w-0 text-left"
           >
-            <p className={`text-sm font-medium wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+            <p className={`text-base font-semibold wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
               {task.title}
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-              <span className="capitalize">{task.priority}</span>
-              {task.startTime && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums font-mono text-[11px]">
-                    {formatTimeDisplay(task.startTime)}
-                    {task.endTime ? `–${formatTimeDisplay(task.endTime)}` : ''}
-                  </span>
-                </span>
-              )}
-              {task.estimatedMinutes > 0 && !task.startTime && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{task.estimatedMinutes} min</span>
-                </span>
-              )}
-              {task.xpValue > 0 && !task.isPrivateReligious && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums text-amber-700 dark:text-amber-400 font-medium">
-                    {task.xpValue} Points
-                  </span>
-                </span>
-              )}
-              {task.isPrivateReligious && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span>Private</span>
-                </span>
-              )}
+            <div className="dq-task-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {(task.priority === 'urgent' || task.priority === 'high') && <span className="dq-priority">{task.priority} priority</span>}
+              {task.startTime ? <span className="tabular-nums">{formatTimeDisplay(task.startTime)}{task.endTime && ` – ${formatTimeDisplay(task.endTime)}`}</span>
+                : !hasProgress && task.estimatedMinutes > 0 && <span>{task.estimatedMinutes} min</span>}
             </div>
           </button>
 
@@ -238,12 +217,12 @@ export const TodayView: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                aria-label={`Move "${task.title}" to tomorrow`}
-                onClick={() => onPostponeTask(task.id)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
-                title="Postpone to tomorrow"
+                aria-label={`Schedule "${task.title}"`}
+                onClick={() => onScheduleTask(task)}
+                className="dq-quiet-action min-h-11 max-w-24 rounded-xl px-2 text-xs leading-tight font-semibold"
+                title="Set a time for this task"
               >
-                <CalendarClock className="h-4 w-4" />
+                Schedule
               </button>
             </div>
           )}
@@ -251,14 +230,14 @@ export const TodayView: React.FC<Props> = ({
 
         {/* Inline partial completion bar & steppers */}
         {hasProgress && !done && (
-          <div className="pl-9 flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
                 className="h-full rounded-full bg-teal-600 transition-all duration-200"
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+            <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300 wrap-anywhere">
               {task.currentAmount || 0}/{task.targetAmount} {task.unit || ''}
             </span>
             <div className="flex items-center gap-1">
@@ -288,7 +267,7 @@ export const TodayView: React.FC<Props> = ({
   return (
     <div className="space-y-6 animate-dq-fade-up">
       {/* Header greeting & daily progress hero */}
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 sm:p-6">
+      <section className="dq-card p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{formattedDate}</p>
@@ -296,7 +275,7 @@ export const TodayView: React.FC<Props> = ({
               {greeting}, {profile.displayName}
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-              {completedToday.length} of {todayTasks.length} completed today · Level {levelInfo.level} · {xpEarnedToday} Points earned
+              {completedToday.length} of {todayTasks.length} tasks complete
             </p>
           </div>
 
@@ -304,7 +283,7 @@ export const TodayView: React.FC<Props> = ({
             <button
               type="button"
               onClick={onQuickAdd}
-              className="md:hidden flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap"
+              className="dq-button-primary md:hidden flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>Add task</span>
@@ -312,7 +291,7 @@ export const TodayView: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenAi('plan_day')}
-              className="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-900/25 px-3.5 text-sm font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors whitespace-nowrap"
+              className="dq-button-secondary flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap"
             >
               <Sparkles className="h-4 w-4" />
               <span>Plan my day</span>
@@ -342,14 +321,14 @@ export const TodayView: React.FC<Props> = ({
           <section aria-labelledby="schedule-heading" className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 id="schedule-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Today&apos;s schedule
+                <button type="button" onClick={() => onOpenCalendar(true)} className="dq-section-link">Today&apos;s schedule <ArrowUpRight className="size-4" aria-hidden="true" /></button>
               </h2>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 {scheduledBlocks.length} blocks
               </span>
             </div>
             {scheduledBlocks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-between gap-3">
+              <div className="dq-today-list dq-today-row flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">
                 <span>No time blocks scheduled yet.</span>
                 <button
                   type="button"
@@ -360,13 +339,13 @@ export const TodayView: React.FC<Props> = ({
                 </button>
               </div>
             ) : (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+              <div className="dq-today-list">
                 {scheduledBlocks.map((task) => {
                   const cat = categoryMap.get(task.categoryId);
                   return (
                     <div
                       key={task.id}
-                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="dq-today-row flex items-center gap-3"
                     >
                       <div className="w-[74px] sm:w-[88px] shrink-0 text-right">
                         <p className="font-mono text-xs font-medium tabular-nums text-slate-800 dark:text-slate-200">
@@ -393,12 +372,7 @@ export const TodayView: React.FC<Props> = ({
                         <p className="text-sm font-medium truncate text-slate-900 dark:text-slate-100">
                           {task.title}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {cat?.name || 'General'}
-                          {' · ' + task.priority}
-                          {task.xpValue > 0 && !task.isPrivateReligious ? ` · ${task.xpValue} Points` : ''}
-                          {task.isPrivateReligious ? ' · Private' : ''}
-                        </p>
+                        {task.priority === 'urgent' && <span className="dq-priority">Urgent</span>}
                       </button>
 
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -429,16 +403,15 @@ export const TodayView: React.FC<Props> = ({
           </section>
 
           {/* Unscheduled activities for today */}
-          {unscheduledToday.length > 0 && (
             <section aria-labelledby="unscheduled-heading" className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 id="unscheduled-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                    Today&apos;s tasks
+                    <button type="button" onClick={onOpenTasks} className="dq-section-link">Today&apos;s tasks <ArrowUpRight className="size-4" aria-hidden="true" /></button>
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{temporary ? 'Order not saved' : taskSort === 'custom' ? 'Custom order on this device' : 'Unscheduled'}</p>
+                  {temporary && <p className="text-xs text-slate-500 dark:text-slate-400">Order not saved</p>}
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                {unscheduledToday.length > 0 && <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span>Sort</span>
                   <select
                     aria-label="Sort today's tasks"
@@ -450,42 +423,44 @@ export const TodayView: React.FC<Props> = ({
                     <option value="priority">Priority</option>
                     <option value="title">Name</option>
                   </select>
-                </label>
+                </label>}
               </div>
-              <div className="space-y-2.5">{unscheduledToday.map((t) => renderTaskRow(t, true, taskSort === 'custom'))}</div>
-            </section>
-          )}
-
-          {/* Collapsible completed section */}
+              <div className="dq-today-list">
+                {unscheduledToday.length > 0
+                  ? unscheduledToday.map((task) => renderTaskRow(task, taskSort === 'custom'))
+                  : <p className="dq-today-row text-sm text-slate-500 dark:text-slate-400">No unscheduled tasks today.</p>}
           {completedToday.length > 0 && (
-            <section className="space-y-2.5">
+            <div>
               <button
                 type="button"
                 aria-expanded={showCompleted}
+                aria-controls="today-completed"
                 onClick={() => setShowCompleted((v) => !v)}
-                className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                className="dq-today-row flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-medium text-slate-600 dark:text-slate-400"
               >
                 <span>Completed ({completedToday.length})</span>
                 {showCompleted ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
-              {showCompleted && (
-                <div className="space-y-2">{completedToday.map((t) => renderTaskRow(t, true))}</div>
-              )}
-            </section>
+              <Reveal open={showCompleted} id="today-completed">
+                <div className="dq-today-dividers">{completedToday.map(task => renderTaskRow(task))}</div>
+              </Reveal>
+            </div>
           )}
+              </div>
+            </section>
         </div>
 
         {/* Right sidebar column */}
         <div className="lg:col-span-4 space-y-6">
           {/* Daily recurring habits */}
-          <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3.5">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-              Daily habits
+          <section aria-labelledby="habits-heading" className="space-y-3">
+            <h2 id="habits-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              <button type="button" onClick={onOpenHabits} className="dq-section-link">Daily habits <ArrowUpRight className="size-4" aria-hidden="true" /></button>
             </h2>
             {habits.filter((h) => !h.paused).length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">No active habits yet. Add one in Goals.</p>
+              <p className="dq-today-list dq-today-row text-sm text-slate-500 dark:text-slate-400">No active habits yet. Add one in Goals.</p>
             ) : (
-              <div className="space-y-3">
+            <div className="dq-today-list">
                 {habits
                   .filter((h) => !h.paused)
                   .slice(0, 5)
@@ -493,15 +468,18 @@ export const TodayView: React.FC<Props> = ({
                     const streak = calculateHabitStreak(h, today);
                     const done = h.todayProgress >= h.dailyTarget;
                     return (
-                      <div key={h.id} className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
+                      <div key={h.id} className="dq-today-row flex items-center justify-between gap-3">
+                        <button type="button" aria-label={`Edit habit ${h.title}`} onClick={() => {
+                          setHabitDraft({ ...h, unit: h.unit || 'sessions' });
+                          setHabitEditorOpen(true);
+                        }} className="dq-quiet-action min-h-11 min-w-0 flex-1 rounded-lg text-left">
                           <p className={`text-sm font-medium truncate ${done ? 'text-teal-700 dark:text-teal-400' : 'text-slate-900 dark:text-slate-100'}`}>
                             {h.title}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                             {h.todayProgress}/{h.dailyTarget} {h.unit} · {streak}d streak
                           </p>
-                        </div>
+                        </button>
                         <button
                           type="button"
                           aria-label={done ? `${h.title} done` : `Log progress for ${h.title}`}
@@ -522,20 +500,20 @@ export const TodayView: React.FC<Props> = ({
           </section>
 
           {/* Upcoming deadlines */}
-          <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3.5">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-              Upcoming deadlines
+          <section aria-labelledby="deadlines-heading" className="space-y-3">
+            <h2 id="deadlines-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              <button type="button" onClick={() => onOpenCalendar(false)} className="dq-section-link">Upcoming deadlines <ArrowUpRight className="size-4" aria-hidden="true" /></button>
             </h2>
             {upcomingDeadlines.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Clear horizon — no upcoming deadlines.</p>
+              <p className="dq-today-list dq-today-row text-sm text-slate-500 dark:text-slate-400">No upcoming deadlines.</p>
             ) : (
-              <ul className="space-y-3">
+              <ul className="dq-today-list">
                 {upcomingDeadlines.map((t) => (
                   <li key={t.id}>
                     <button
                       type="button"
                       onClick={() => onEditTask(t)}
-                      className="w-full text-left flex items-center justify-between gap-3 group"
+                      className="dq-today-row min-h-11 w-full text-left flex items-center justify-between gap-3 group"
                     >
                       <span className="text-sm text-slate-800 dark:text-slate-200 group-hover:text-teal-700 dark:group-hover:text-teal-400 truncate">
                         {t.title}
@@ -572,14 +550,19 @@ export const TodayView: React.FC<Props> = ({
       </div>
 
       {/* Optional Daily Review Modal */}
-      {showReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Daily review"
-            className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl space-y-5"
-          >
+      {habitDraft && <HabitSettingsSheet
+        open={habitEditorOpen}
+        draft={habitDraft}
+        categories={categories}
+        onChange={patch => setHabitDraft({ ...habitDraft, ...patch })}
+        onClose={() => setHabitEditorOpen(false)}
+        onSave={() => {
+          onUpdateHabitDetails(habitDraft.id, habitDraft);
+          setHabitEditorOpen(false);
+        }}
+      />}
+
+      <DialogSheet open={showReview} onClose={() => setShowReview(false)} label="Daily review" className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100">
                 Daily review
@@ -624,10 +607,10 @@ export const TodayView: React.FC<Props> = ({
                       <span className="truncate">{t.title}</span>
                       <button
                         type="button"
-                        onClick={() => onPostponeTask(t.id)}
+                        onClick={() => { setShowReview(false); onScheduleTask(t); }}
                         className="text-xs font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap"
                       >
-                        Move to tomorrow
+                        Schedule
                       </button>
                     </li>
                   ))}
@@ -655,9 +638,7 @@ export const TodayView: React.FC<Props> = ({
                 Done
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </DialogSheet>
     </div>
   );
 };

@@ -69,7 +69,7 @@ try {
   pw('video-start', 'launch-assets/recordings/ai-plan-day.webm');
   execFileSync('sleep', ['0.5']);
   snap = pw('snapshot');
-  pw('click', findRef(snap, /button "Plan my day"/));
+  pw('click', findRef(snap, /button "Open AI assistant"/));
   execFileSync('sleep', ['0.6']);
   snap = pw('snapshot');
   const aiBox = findRef(snap, /textbox/i, true);

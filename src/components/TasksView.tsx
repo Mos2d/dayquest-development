@@ -4,6 +4,7 @@ import {
   Copy,
   Filter,
   Minus,
+  MoreHorizontal,
   Plus,
   Search,
   Trash2,
@@ -49,8 +50,6 @@ export const TasksView: React.FC<Props> = ({
   const [showCatForm, setShowCatForm] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatColor, setNewCatColor] = useState(CUSTOM_COLORS[0]);
-
-  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   const counts = useMemo(
     () => ({
@@ -104,7 +103,7 @@ export const TasksView: React.FC<Props> = ({
         <button
           type="button"
           onClick={onQuickAdd}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap self-start sm:self-auto"
+          className="dq-button-primary min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           <span>New task</span>
@@ -160,7 +159,7 @@ export const TasksView: React.FC<Props> = ({
             }`}
           >
             <Filter className="h-4 w-4" />
-            <span className="hidden sm:inline">Filter</span>
+            <span>Filters</span>
           </button>
         </div>
       </div>
@@ -254,9 +253,8 @@ export const TasksView: React.FC<Props> = ({
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="dq-stagger space-y-3">
           {filtered.map((task) => {
-            const cat = categoryMap.get(task.categoryId);
             const done = task.status === 'done';
             const hasProg = Boolean(task.targetAmount && task.targetAmount > 0);
             const pct = hasProg ? Math.min(100, Math.round(((task.currentAmount || 0) / task.targetAmount!) * 100)) : 0;
@@ -264,84 +262,50 @@ export const TasksView: React.FC<Props> = ({
             return (
               <div
                 key={task.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 space-y-3"
+                className="dq-card px-3 py-2 sm:px-4"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
                     onClick={() => onToggleTask(task.id)}
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                      done
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-slate-300 dark:border-slate-600 hover:border-teal-600'
-                    }`}
+                    className="dq-task-check"
+                    data-done={done}
                   >
                     {done && <Check className="h-3.5 w-3.5" />}
                   </button>
 
                   <button type="button" onClick={() => onEditTask(task)} className="flex-1 min-w-0 text-left">
-                    <p className={`text-sm font-semibold leading-snug ${done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                    <p className={`text-base font-semibold leading-snug wrap-anywhere ${done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
                       {task.title}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {cat && <span style={{ color: cat.color }}>{cat.name}</span>}
-                      <span aria-hidden="true">·</span>
-                      <span className="capitalize">{task.priority}</span>
-                      {task.dueDate && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums text-[11px]">{task.dueDate}</span>
-                        </>
-                      )}
-                      {task.startTime && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums text-[11px]">{formatTimeDisplay(task.startTime)}</span>
-                        </>
-                      )}
-                      {task.recurrence !== 'none' && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="capitalize">{task.recurrence}</span>
-                        </>
-                      )}
-                      {!task.isPrivateReligious && task.xpValue > 0 && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-medium tabular-nums text-amber-700 dark:text-amber-400">
-                            {task.xpValue} Points
-                          </span>
-                        </>
-                      )}
+                    <div className="dq-task-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      {task.isInbox && <span>Inbox</span>}
+                      {task.dueDate && <time dateTime={task.dueDate}>{task.dueDate}</time>}
+                      {task.startTime && <span>{formatTimeDisplay(task.startTime)}</span>}
+                      {(task.priority === 'high' || task.priority === 'urgent') && <span className="dq-priority">{task.priority} priority</span>}
                     </div>
                   </button>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      aria-label={`Duplicate "${task.title}"`}
-                      onClick={() => onDuplicateTask(task.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                      title="Duplicate"
-                    >
-                      <Copy className="h-4 w-4" />
+                  <button type="button" aria-label={`Actions for "${task.title}"`} popoverTarget={`task-actions-${task.id}`} className="dq-icon-button flex shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                    <MoreHorizontal className="size-5" aria-hidden="true" />
+                  </button>
+                  <div id={`task-actions-${task.id}`} popover="auto" className="dq-task-actions">
+                    <button type="button" onClick={(event) => {
+                      event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+                      onDuplicateTask(task.id);
+                    }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
+                      <Copy className="size-4" aria-hidden="true" /> Duplicate
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete "${task.title}"`}
-                      onClick={() => onDeleteTask(task.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20 dark:hover:text-rose-400"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
+                    <button type="button" onClick={() => onDeleteTask(task.id)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/25">
+                      <Trash2 className="size-4" aria-hidden="true" /> Delete
                     </button>
                   </div>
                 </div>
 
                 {hasProg && (
-                  <div className="pl-9 flex flex-wrap items-center gap-3">
-                    <div className="flex-1 min-w-[120px] h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div className="flex-1 min-w-12 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${pct}%` }} />
                     </div>
                     <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
@@ -369,7 +333,9 @@ export const TasksView: React.FC<Props> = ({
                 )}
 
                 {task.subtasks.length > 0 && (
-                  <ul className="pl-9 space-y-1.5">
+                  <details>
+                    <summary className="dq-field-label min-h-9 cursor-pointer content-center">Checklist · {task.subtasks.filter(step => step.done).length}/{task.subtasks.length}</summary>
+                  <ul className="space-y-1.5">
                     {task.subtasks.map((st) => (
                       <li key={st.id}>
                         <button
@@ -389,6 +355,7 @@ export const TasksView: React.FC<Props> = ({
                       </li>
                     ))}
                   </ul>
+                  </details>
                 )}
               </div>
             );
