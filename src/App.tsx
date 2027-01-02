@@ -429,7 +429,7 @@ export default function App() {
       {/* Persistent planner shortcut, above the navigation on mobile. */}
       <button
         type="button"
-        aria-label="Open day planner"
+        aria-label="Open AI assistant"
         onClick={() => setAiOpen(true)}
         className="dq-fab fixed right-4 bottom-[5.25rem] md:bottom-6 md:right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
