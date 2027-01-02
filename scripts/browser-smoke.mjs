@@ -70,8 +70,22 @@ try {
         assert.equal(await challenge.getByLabel('Final reward (optional)').inputValue(), '');
         await challenge.getByLabel('Measure').selectOption('task_count');
         assert.ok(await challenge.getByLabel('Tasks target').isVisible());
-        await page.keyboard.press('Escape');
+        await challenge.getByLabel('Challenge name').fill('Demo garden challenge');
+        await challenge.getByLabel('Tasks target').fill('20');
+        await activate(challenge.getByText('Add a checkpoint (optional)', { exact: true }));
+        await challenge.getByLabel('Progress at checkpoint (tasks)').fill('12');
+        await challenge.getByLabel('Checkpoint reward').fill('Pick a garden game');
+        await activate(challenge.getByRole('button', { name: 'Launch', exact: true }));
         await challenge.waitFor({ state: 'hidden' });
+        const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Demo garden challenge' }) });
+        assert.ok(await card.getByText('Pick a garden game', { exact: false }).isVisible());
+        await activate(card.getByRole('button', { name: 'Edit challenge Demo garden challenge' }));
+        const edit = page.getByRole('dialog', { name: 'Edit family challenge' });
+        assert.ok(await edit.getByLabel('Tasks target').isDisabled());
+        await edit.getByLabel('Challenge name').fill('Demo garden team');
+        await activate(edit.getByRole('button', { name: 'Save changes' }));
+        await edit.waitFor({ state: 'hidden' });
+        assert.ok(await page.getByRole('heading', { name: 'Demo garden team' }).isVisible());
       }
       assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), `${name} overflows at ${width}px`);
     }
@@ -84,6 +98,11 @@ try {
     assert.equal(await editor.getByLabel('Priority').isVisible(), false);
     await activate(editor.getByText(/Task details/));
     await editor.getByLabel('Priority').waitFor({ state: 'visible' });
+    assert.equal(await editor.getByText('Save to Inbox', { exact: true }).count(), 0);
+    assert.equal(await editor.getByText('Only me (no Points)', { exact: true }).count(), 0);
+    await editor.getByRole('checkbox', { name: /Measurable progress/ }).check();
+    await editor.locator('#prog-tgt').waitFor({ state: 'visible' });
+    await editor.getByRole('checkbox', { name: /Measurable progress/ }).uncheck();
     const priority = editor.getByLabel('Priority');
     assert.equal(await priority.evaluate(el => getComputedStyle(el).alignItems), 'center');
     assert.ok(await editor.evaluate(el => {
@@ -108,6 +127,21 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.ok(await assistant.evaluate(el => el === el.ownerDocument.activeElement));
+    const editHabit = page.getByRole('button', { name: /^Edit habit / }).first();
+    await activate(editHabit);
+    const habit = page.getByRole('dialog', { name: 'Edit habit' });
+    await habit.getByLabel('Habit name').fill('Demo morning routine');
+    await activate(habit.getByRole('button', { name: 'Save changes' }));
+    await habit.waitFor({ state: 'hidden' });
+    assert.ok(await page.getByRole('button', { name: 'Edit habit Demo morning routine' }).isVisible());
+    await activate(page.getByRole('button', { name: mobile ? 'Open focus timer' : 'Focus timer', exact: true }));
+    const timer = page.getByRole('dialog', { name: 'Focus timer' });
+    await activate(timer.getByRole('button', { name: 'Custom', exact: true }));
+    await timer.getByLabel('Focus (m)', { exact: true }).waitFor({ state: 'visible' });
+    assert.ok(await timer.getByLabel('Break (m)', { exact: true }).isVisible());
+    assert.equal(await timer.getByLabel('Long (m)', { exact: true }).count(), 0);
+    await page.keyboard.press('Escape');
+    await timer.waitFor({ state: 'hidden' });
     const plannerTrigger = page.getByRole('button', { name: 'Open day planner', exact: true });
     await activate(plannerTrigger);
     const planner = page.getByRole('dialog', { name: 'Plan my day' });

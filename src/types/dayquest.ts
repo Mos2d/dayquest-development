@@ -277,6 +277,7 @@ export interface FamilyChallenge {
   rewardFulfilled: boolean;
   status: 'active' | 'completed';
   progressByMember: Record<string, number>;
+  localOnly?: boolean;
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;

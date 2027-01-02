@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DialogSheet } from './DialogSheet';
+import { Reveal } from './Reveal';
 import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { nextMinute } from './DayPlanner';
 import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
@@ -365,25 +366,6 @@ export const TaskModal: React.FC<Props> = ({
 
           <p className="text-xs text-slate-500 dark:text-slate-400">{suggestion.reason}</p>
 
-          <div className="flex flex-wrap gap-4 pt-1 text-sm">
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <input type="checkbox" checked={isInbox} onChange={(e) => setIsInbox(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
-              <span>Save to Inbox</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isPrivateReligious}
-                onChange={(e) => {
-                  setIsPrivateReligious(e.target.checked);
-                  if (e.target.checked) setXpValue(0);
-                }}
-                className="h-4 w-4 rounded accent-teal-700"
-              />
-              <span>Only me (no Points)</span>
-            </label>
-          </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="task-repeat" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -425,11 +407,11 @@ export const TaskModal: React.FC<Props> = ({
               {/* Partial completion target */}
               <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3.5 space-y-3">
                 <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <input type="checkbox" checked={hasTarget} onChange={(e) => setHasTarget(e.target.checked)} className="h-4 w-4 rounded accent-teal-700" />
+                  <input type="checkbox" checked={hasTarget} onChange={(e) => setHasTarget(e.target.checked)} aria-controls="task-progress-fields" />
                   <span>Measurable progress target (partial completion)</span>
                 </label>
-                {hasTarget && (
-                  <div className="grid grid-cols-3 gap-2">
+                <Reveal open={hasTarget} id="task-progress-fields">
+                  <fieldset disabled={!hasTarget} className="grid grid-cols-3 gap-2 p-1">
                     <div>
                       <label htmlFor="prog-cur" className="block text-[11px] text-slate-500 mb-1">Done</label>
                       <input id="prog-cur" type="number" min={0} value={currentAmount} onChange={(e) => setCurrentAmount(Number(e.target.value))} className="w-full min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 text-sm tabular-nums" />
@@ -442,8 +424,8 @@ export const TaskModal: React.FC<Props> = ({
                       <label htmlFor="prog-unit" className="block text-[11px] text-slate-500 mb-1">Unit</label>
                       <input id="prog-unit" type="text" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pages" maxLength={30} className="w-full min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 text-sm" />
                     </div>
-                  </div>
-                )}
+                  </fieldset>
+                </Reveal>
               </div>
 
               {/* Checklist / subtasks */}

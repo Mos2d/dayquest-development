@@ -21,6 +21,7 @@ interface Props {
     challengeId: string,
     patch: { rewardClaimed?: boolean; rewardFulfilled?: boolean; milestoneId?: string; milestoneClaimed?: boolean; milestoneFulfilled?: boolean }
   ) => void;
+  onUpdateLocalChallenge: (id: string, patch: Pick<FamilyChallenge, 'title' | 'description' | 'deadline' | 'finalReward'>, checkpoint?: FamilyChallenge['milestones'][number]) => void;
   onUpdateRules: (patch: Partial<FamilyRules>) => void;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
 }
@@ -40,6 +41,7 @@ export const FamilyView: React.FC<Props> = ({
   onDeleteSharedTask,
   onAddChallenge,
   onUpdateChallengeReward,
+  onUpdateLocalChallenge,
   onUpdateRules,
   onUpdateProfile,
 }) => {
@@ -61,6 +63,10 @@ export const FamilyView: React.FC<Props> = ({
 
   // Challenge creator modal
   const [showChallengeModal, setShowChallengeModal] = useState(false);
+  const [editingChallenge, setEditingChallenge] = useState<FamilyChallenge | null>(null);
+  const [checkpointTarget, setCheckpointTarget] = useState('');
+  const [checkpointReward, setCheckpointReward] = useState('');
+  const [challengeError, setChallengeError] = useState('');
   const [cTitle, setCTitle] = useState('');
   const [cDesc, setCDesc] = useState('');
   const [cMode, setCMode] = useState<'cooperative' | 'individual'>('cooperative');
@@ -194,25 +200,58 @@ export const FamilyView: React.FC<Props> = ({
     setItemTitle('');
   };
 
+  const openChallengeEditor = (challenge?: FamilyChallenge) => {
+    setEditingChallenge(challenge ?? null);
+    setCTitle(challenge?.title ?? '');
+    setCDesc(challenge?.description ?? '');
+    setCMode(challenge?.mode ?? 'cooperative');
+    setCType(challenge?.type ?? 'xp_race');
+    setCTarget(challenge ? String(challenge.targetAmount) : '');
+    setCReward(challenge?.finalReward ?? '');
+    setCDeadline(challenge?.deadline ?? addDaysIso(14));
+    setCheckpointTarget('');
+    setCheckpointReward('');
+    setChallengeError('');
+    setShowChallengeModal(true);
+  };
+
   const handleCreateChallenge = (e: React.FormEvent) => {
     e.preventDefault();
     const target = Number(cTarget);
-    if (!cTitle.trim() || !Number.isFinite(target) || target < 10) return;
-    onAddChallenge({
+    if (!cTitle.trim() || !Number.isSafeInteger(target) || target < (editingChallenge ? 1 : 10)) return;
+    const checkpointAmount = Number(checkpointTarget);
+    const addingCheckpoint = Boolean(checkpointTarget || checkpointReward.trim());
+    if (addingCheckpoint && (!Number.isSafeInteger(checkpointAmount) ||
+        checkpointAmount <= (editingChallenge?.currentAmount ?? 0) || checkpointAmount >= target ||
+        editingChallenge?.milestones?.some(milestone => milestone.target === checkpointAmount) ||
+        !checkpointReward.trim())) {
+      setChallengeError('Enter a unique checkpoint above current progress and below the final target, plus a reward.');
+      return;
+    }
+    const checkpoint = addingCheckpoint ? {
+      id: `ms_${Date.now()}`, target: checkpointAmount, reward: checkpointReward.trim().slice(0, 140),
+      reached: false, claimed: false, fulfilled: false,
+    } : undefined;
+    const details = {
       title: cTitle.trim().slice(0, 120),
       description: cDesc.trim().slice(0, 600),
-      mode: cMode,
-      type: cType,
-      targetAmount: target,
-      unit: cType === 'focus_minutes' ? 'minutes' : cType === 'task_count' ? 'tasks' : 'Points',
-      startDate: getTodayIso(),
       deadline: cDeadline,
-      rulesFrozen: true,
-      milestones: [
-        { id: `ms_${Date.now()}`, target: Math.round(target * 0.5), reward: 'Midpoint treat', reached: false, claimed: false, fulfilled: false },
-      ],
-      finalReward: cReward.trim() || 'Family choice activity',
-    });
+      finalReward: cReward.trim().slice(0, 140) || 'Family choice activity',
+    };
+    if (editingChallenge) {
+      onUpdateLocalChallenge(editingChallenge.id, details, checkpoint);
+    } else {
+      onAddChallenge({
+        ...details,
+        mode: cMode,
+        type: cType,
+        targetAmount: target,
+        unit: cType === 'focus_minutes' ? 'minutes' : cType === 'task_count' ? 'tasks' : 'Points',
+        startDate: getTodayIso(),
+        rulesFrozen: true,
+        milestones: checkpoint ? [checkpoint] : [],
+      });
+    }
     setCTitle('');
     setCDesc('');
     setCTarget('');
@@ -256,7 +295,7 @@ export const FamilyView: React.FC<Props> = ({
           </button>
           <button
             type="button"
-            onClick={() => setShowChallengeModal(true)}
+            onClick={() => openChallengeEditor()}
             className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
           >
             <Plus className="h-4 w-4" />
@@ -341,7 +380,9 @@ export const FamilyView: React.FC<Props> = ({
                     </h2>
                     {ch.description && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{ch.description}</p>}
                   </div>
-                  <Trophy className="h-5 w-5 text-amber-600 shrink-0" />
+                  {(profile.isDemoUser || ch.localOnly) && currentMember && ch.status === 'active' ? (
+                    <button type="button" aria-label={`Edit challenge ${ch.title}`} onClick={() => openChallengeEditor(ch)} className="dq-button-secondary min-h-11 shrink-0 rounded-xl border px-3 text-sm">Edit</button>
+                  ) : <Trophy className="h-5 w-5 text-amber-600 shrink-0" />}
                 </div>
 
                 <div>
@@ -378,7 +419,7 @@ export const FamilyView: React.FC<Props> = ({
 
                 {/* Milestones & Final Reward */}
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                  {ch.milestones.map((ms) => (
+                  {(ch.milestones ?? []).map((ms) => (
                     <div key={ms.id} className="flex items-center justify-between gap-2">
                       <span className={ms.reached ? 'text-teal-700 dark:text-teal-400 font-medium' : 'text-slate-500'}>
                         {ms.target.toLocaleString()} {ch.unit}: {ms.reward}
@@ -622,14 +663,15 @@ export const FamilyView: React.FC<Props> = ({
       )}
 
       {/* New challenge modal */}
-      <DialogSheet open={showChallengeModal} onClose={() => setShowChallengeModal(false)} label="New family challenge" className="max-w-md p-5 sm:p-6 space-y-4">
+      <DialogSheet open={showChallengeModal} onClose={() => setShowChallengeModal(false)} label={editingChallenge ? 'Edit family challenge' : 'New family challenge'} className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg font-semibold">Launch challenge</h2>
+              <h2 className="font-display text-lg font-semibold">{editingChallenge ? 'Edit challenge' : 'Launch challenge'}</h2>
               <button type="button" aria-label="Close" onClick={() => setShowChallengeModal(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleCreateChallenge} className="space-y-3">
+              {!profile.isDemoUser && <p className="text-sm text-slate-600 dark:text-slate-300">New challenges and checkpoints are saved on this device.</p>}
               <label className="dq-field-label">Challenge name
                 <input required data-initial-focus type="text" value={cTitle} onChange={(e) => setCTitle(e.target.value)} placeholder="e.g., Spring Reading Sprint" className="dq-field" />
               </label>
@@ -638,13 +680,13 @@ export const FamilyView: React.FC<Props> = ({
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="dq-field-label min-w-0">Mode
-                <select value={cMode} onChange={(e) => setCMode(e.target.value as 'cooperative' | 'individual')} className="dq-field">
+                <select disabled={Boolean(editingChallenge)} value={cMode} onChange={(e) => setCMode(e.target.value as 'cooperative' | 'individual')} className="dq-field">
                   <option value="cooperative">Cooperative</option>
                   <option value="individual">Individual race</option>
                 </select>
                 </label>
                 <label className="dq-field-label min-w-0">Measure
-                <select value={cType} onChange={(e) => setCType(e.target.value as FamilyChallenge['type'])} className="dq-field">
+                <select disabled={Boolean(editingChallenge)} value={cType} onChange={(e) => setCType(e.target.value as FamilyChallenge['type'])} className="dq-field">
                   <option value="xp_race">Points race</option>
                   <option value="task_count">Task count</option>
                   <option value="focus_minutes">Focus minutes</option>
@@ -654,7 +696,7 @@ export const FamilyView: React.FC<Props> = ({
               <div className="grid grid-cols-2 gap-3">
                 <label className="dq-field-label min-w-0">
                   {cType === 'focus_minutes' ? 'Focus minutes target' : cType === 'task_count' ? 'Tasks target' : 'Points target'}
-                  <input required type="number" min={10} value={cTarget} onChange={(e) => setCTarget(e.target.value)} placeholder={cType === 'xp_race' ? '2000' : cType === 'task_count' ? '20' : '120'} className="dq-field tabular-nums" />
+                  <input required disabled={Boolean(editingChallenge)} type="number" min={10} max={1000000} value={cTarget} onChange={(e) => setCTarget(e.target.value)} placeholder={cType === 'xp_race' ? '2000' : cType === 'task_count' ? '20' : '120'} className="dq-field tabular-nums" />
                 </label>
                 <label className="dq-field-label min-w-0">Deadline
                   <input type="date" value={cDeadline} onChange={(e) => setCDeadline(e.target.value)} className="dq-field" />
@@ -663,9 +705,19 @@ export const FamilyView: React.FC<Props> = ({
               <label className="dq-field-label">Final reward (optional)
                 <input type="text" value={cReward} onChange={(e) => setCReward(e.target.value)} placeholder="e.g., Family movie night" className="dq-field" />
               </label>
+              <details className="space-y-2">
+                <summary className="dq-field-label min-h-11 cursor-pointer content-center">Add a checkpoint (optional)</summary>
+                <label className="dq-field-label">Progress at checkpoint ({editingChallenge?.unit || (cType === 'focus_minutes' ? 'minutes' : cType === 'task_count' ? 'tasks' : 'Points')})
+                  <input type="number" min={1} value={checkpointTarget} onChange={event => setCheckpointTarget(event.target.value)} className="dq-field" />
+                </label>
+                <label className="dq-field-label">Checkpoint reward
+                  <input maxLength={140} value={checkpointReward} onChange={event => setCheckpointReward(event.target.value)} placeholder="e.g., Pick a family game" className="dq-field" />
+                </label>
+              </details>
+              {challengeError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{challengeError}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowChallengeModal(false)} className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-sm">Cancel</button>
-                <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">Launch</button>
+                <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">{editingChallenge ? 'Save changes' : 'Launch'}</button>
               </div>
             </form>
       </DialogSheet>

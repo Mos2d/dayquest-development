@@ -391,6 +391,65 @@
   background: var(--dq-surface);
 }
 .dq-field-label .dq-field { margin-top: .25rem; font-weight: 400; }
+.dq-shell :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  box-sizing: border-box;
+  background-clip: padding-box;
+}
+.dq-shell select:not([multiple], [size]) {
+  padding-inline: .75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dq-shell input:not(:focus):is([type="text"], [type="search"], [type="email"], :not([type])) {
+  text-overflow: ellipsis;
+}
+.dq-shell select selectedcontent {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dq-shell label > input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--dq-muted);
+  border-radius: .375rem;
+  background: var(--dq-surface);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.dq-shell label > input[type="checkbox"]:checked {
+  background: var(--dq-brand);
+  border-color: var(--dq-brand);
+}
+.dq-shell label > input[type="checkbox"]::before {
+  content: "";
+  width: .55rem;
+  height: .32rem;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 150ms ease;
+}
+.dq-shell label > input[type="checkbox"]:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+@media (forced-colors: active) {
+  .dq-shell label > input[type="checkbox"] { appearance: auto; }
+  .dq-shell label > input[type="checkbox"]::before { content: none; }
+}
+.dq-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 220ms ease, opacity 160ms ease;
+}
+.dq-reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.dq-reveal-content { min-block-size: 0; overflow: clip; }
+.dq-reveal[data-open="true"] .dq-reveal-content { overflow-clip-margin: 4px; }
 .dq-priority { color: #9b480d; font-size: .8125rem; font-weight: 650; text-transform: capitalize; }
 .dark .dq-priority { color: #ffc27c; }
 

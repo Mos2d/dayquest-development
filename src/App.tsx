@@ -287,6 +287,7 @@ export default function App() {
               onOpenFocus={openFocusForTask}
               onOpenAi={() => setPlanning(true)}
               onIncrementHabit={store.incrementHabit}
+              onUpdateHabitDetails={store.updateHabitDetails}
             />
           )}
 
@@ -351,6 +352,7 @@ export default function App() {
               onToggleSharedTask={store.toggleSharedTask}
               onDeleteSharedTask={store.deleteSharedTask}
               onAddChallenge={store.addChallenge}
+              onUpdateLocalChallenge={store.updateLocalChallenge}
               onUpdateChallengeReward={store.updateChallengeReward}
               onUpdateRules={store.updateFamilyRules}
               onUpdateProfile={store.updateProfile}

@@ -33,6 +33,7 @@ interface Props {
   onOpenFocus: (taskId?: string) => void;
   onOpenAi: (initialMode?: string) => void;
   onIncrementHabit: (habitId: string, delta?: number) => void;
+  onUpdateHabitDetails: (id: string, details: Pick<Habit, 'title' | 'unit'>) => void;
 }
 
 export const TodayView: React.FC<Props> = ({
@@ -49,9 +50,12 @@ export const TodayView: React.FC<Props> = ({
   onOpenFocus,
   onOpenAi,
   onIncrementHabit,
+  onUpdateHabitDetails,
 }) => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [habitEditorOpen, setHabitEditorOpen] = useState(false);
+  const [habitDraft, setHabitDraft] = useState({ id: '', title: '', unit: '' });
   const [taskSort, setTaskSort] = useState<'custom' | 'priority' | 'title'>('custom');
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const today = getTodayIso();
@@ -458,14 +462,17 @@ export const TodayView: React.FC<Props> = ({
                     const done = h.todayProgress >= h.dailyTarget;
                     return (
                       <div key={h.id} className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
+                        <button type="button" aria-label={`Edit habit ${h.title}`} onClick={() => {
+                          setHabitDraft({ id: h.id, title: h.title, unit: h.unit || 'sessions' });
+                          setHabitEditorOpen(true);
+                        }} className="min-h-11 min-w-0 flex-1 rounded-lg text-left hover:text-teal-700 dark:hover:text-teal-300">
                           <p className={`text-sm font-medium truncate ${done ? 'text-teal-700 dark:text-teal-400' : 'text-slate-900 dark:text-slate-100'}`}>
                             {h.title}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                             {h.todayProgress}/{h.dailyTarget} {h.unit} · {streak}d streak
                           </p>
-                        </div>
+                        </button>
                         <button
                           type="button"
                           aria-label={done ? `${h.title} done` : `Log progress for ${h.title}`}
@@ -536,6 +543,27 @@ export const TodayView: React.FC<Props> = ({
       </div>
 
       {/* Optional Daily Review Modal */}
+      <DialogSheet open={habitEditorOpen} onClose={() => setHabitEditorOpen(false)} label="Edit habit" className="max-w-sm p-5 sm:p-6">
+        <h2 className="text-lg font-semibold">Edit habit</h2>
+        <form className="mt-3 space-y-3" onSubmit={event => {
+          event.preventDefault();
+          if (!habitDraft.title.trim() || !habitDraft.unit.trim()) return;
+          onUpdateHabitDetails(habitDraft.id, habitDraft);
+          setHabitEditorOpen(false);
+        }}>
+          <label className="dq-field-label">Habit name
+            <input data-initial-focus required maxLength={120} className="dq-field" value={habitDraft.title} onChange={event => setHabitDraft({ ...habitDraft, title: event.target.value })} />
+          </label>
+          <label className="dq-field-label">Unit
+            <input required maxLength={30} className="dq-field" value={habitDraft.unit} onChange={event => setHabitDraft({ ...habitDraft, unit: event.target.value })} />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="min-h-11 rounded-xl px-4 text-sm" onClick={() => setHabitEditorOpen(false)}>Cancel</button>
+            <button type="submit" className="dq-button-primary min-h-11 rounded-xl px-4 text-sm font-semibold text-white">Save changes</button>
+          </div>
+        </form>
+      </DialogSheet>
+
       <DialogSheet open={showReview} onClose={() => setShowReview(false)} label="Daily review" className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100">
