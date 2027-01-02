@@ -126,7 +126,7 @@ export const GoalsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5 animate-dq-fade-up">
+    <div className="space-y-5 animate-dq-fade-up dq-stagger">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -140,7 +140,7 @@ export const GoalsView: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => (subTab === 'goals' ? setShowGoalModal(true) : setShowHabitModal(true))}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 transition-colors self-start sm:self-auto"
+          className="dq-button-primary min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           <span>{subTab === 'goals' ? 'New goal' : 'New habit'}</span>

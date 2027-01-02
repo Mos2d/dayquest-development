@@ -145,7 +145,7 @@ export const TodayView: React.FC<Props> = ({
           setDraggedTaskId(null);
         }}
         onDragEnd={() => setDraggedTaskId(null)}
-        className={`group flex flex-col gap-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] px-4 transition-colors hover:border-slate-300 dark:hover:border-slate-700 ${
+        className={`dq-card dq-card-interactive group flex flex-col gap-2.5 px-4 ${
           compact ? 'py-3' : 'py-3.5'
         }`}
       >
@@ -288,7 +288,7 @@ export const TodayView: React.FC<Props> = ({
   return (
     <div className="space-y-6 animate-dq-fade-up">
       {/* Header greeting & daily progress hero */}
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 sm:p-6">
+      <section className="dq-card p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{formattedDate}</p>
@@ -304,7 +304,7 @@ export const TodayView: React.FC<Props> = ({
             <button
               type="button"
               onClick={onQuickAdd}
-              className="md:hidden flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap"
+              className="dq-button-primary md:hidden flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>Add task</span>
@@ -312,7 +312,7 @@ export const TodayView: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenAi('plan_day')}
-              className="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-900/25 px-3.5 text-sm font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors whitespace-nowrap"
+              className="dq-button-secondary flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap"
             >
               <Sparkles className="h-4 w-4" />
               <span>Plan my day</span>
@@ -360,7 +360,7 @@ export const TodayView: React.FC<Props> = ({
                 </button>
               </div>
             ) : (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+              <div className="dq-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                 {scheduledBlocks.map((task) => {
                   const cat = categoryMap.get(task.categoryId);
                   return (
@@ -485,7 +485,7 @@ export const TodayView: React.FC<Props> = ({
             {habits.filter((h) => !h.paused).length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">No active habits yet. Add one in Goals.</p>
             ) : (
-              <div className="space-y-3">
+            <div className="dq-stagger space-y-3">
                 {habits
                   .filter((h) => !h.paused)
                   .slice(0, 5)

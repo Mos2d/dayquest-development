@@ -110,7 +110,7 @@ export const FamilyView: React.FC<Props> = ({
 
   if (!family) {
     return (
-      <div className="max-w-xl mx-auto py-8 space-y-6 animate-dq-fade-up">
+      <div className="max-w-xl mx-auto py-8 space-y-6 animate-dq-fade-up dq-stagger">
         <div className="text-center space-y-2">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300">
             <Users className="h-6 w-6" />
@@ -123,7 +123,7 @@ export const FamilyView: React.FC<Props> = ({
           </p>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-6 space-y-4">
+        <div className="dq-card p-6 space-y-4">
           <h2 className="font-display text-base font-semibold">Create a family space</h2>
           <form
             onSubmit={(e) => {
@@ -148,7 +148,7 @@ export const FamilyView: React.FC<Props> = ({
           </form>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-6 space-y-4">
+        <div className="dq-card p-6 space-y-4">
           <h2 className="font-display text-base font-semibold">Join with invite code</h2>
           <form
             onSubmit={async (e) => {

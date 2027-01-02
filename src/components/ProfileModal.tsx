@@ -87,12 +87,12 @@ export const ProfileModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
+    <div className="dq-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Profile and settings"
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-2xl space-y-5"
+        className="dq-sheet w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-2xl space-y-5"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -249,7 +249,7 @@ export const ProfileModal: React.FC<Props> = ({
                   key={badge.id}
                   type="button"
                   onClick={() => toggleFeaturedBadge(badge.id)}
-                  className={`text-left rounded-2xl border p-3.5 flex items-start gap-3 transition-colors ${
+                  className={`dq-card-interactive text-left rounded-2xl border p-3.5 flex items-start gap-3 transition-colors ${
                     unlocked
                       ? featured
                         ? 'border-teal-600 bg-teal-50/40 dark:bg-teal-900/15'

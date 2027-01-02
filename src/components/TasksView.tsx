@@ -104,7 +104,7 @@ export const TasksView: React.FC<Props> = ({
         <button
           type="button"
           onClick={onQuickAdd}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap self-start sm:self-auto"
+          className="dq-button-primary min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           <span>New task</span>
@@ -254,7 +254,7 @@ export const TasksView: React.FC<Props> = ({
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="dq-stagger space-y-3">
           {filtered.map((task) => {
             const cat = categoryMap.get(task.categoryId);
             const done = task.status === 'done';
@@ -264,7 +264,7 @@ export const TasksView: React.FC<Props> = ({
             return (
               <div
                 key={task.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 space-y-3"
+                className="dq-card dq-card-interactive p-4 space-y-3"
               >
                 <div className="flex items-start gap-3">
                   <button

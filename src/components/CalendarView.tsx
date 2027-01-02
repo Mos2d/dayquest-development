@@ -148,7 +148,7 @@ export const CalendarView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5 animate-dq-fade-up">
+    <div className="space-y-5 animate-dq-fade-up dq-stagger">
       {/* Header & view switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -255,7 +255,7 @@ export const CalendarView: React.FC<Props> = ({
 
       {/* DAY VIEW */}
       {mode === 'day' && (
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3">
+        <section className="dq-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               {format(anchorDate, 'EEEE, MMM d')}
@@ -408,7 +408,7 @@ export const CalendarView: React.FC<Props> = ({
 
       {/* MONTH VIEW */}
       {mode === 'month' && (
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 overflow-x-auto">
+        <div className="dq-card p-4 overflow-x-auto">
           <div className="grid grid-cols-7 gap-1 min-w-[520px]">
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
               <div key={d} className="pb-2 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">

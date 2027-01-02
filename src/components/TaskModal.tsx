@@ -206,13 +206,13 @@ export const TaskModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none">
+    <div className="dq-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none">
       <div
         role="dialog"
         onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
         aria-modal="true"
         aria-label={editingTask ? 'Edit task' : 'Add task'}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
+        className="dq-sheet w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -231,7 +231,7 @@ export const TaskModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label htmlFor="task-title" className="sr-only">
+            <label htmlFor="task-title" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
               What do you need to do?
             </label>
             <input
@@ -549,7 +549,7 @@ export const TaskModal: React.FC<Props> = ({
               </div>
           </details>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="sticky bottom-0 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur dark:border-slate-800 dark:bg-[#161B22]/95">
             {editingTask && onDelete ? (
               <button
                 type="button"

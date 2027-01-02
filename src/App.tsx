@@ -89,9 +89,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 flex">
+    <div className="dq-shell text-slate-900 dark:bg-[#0D1117] dark:text-slate-100 flex">
       {/* Desktop sidebar rail */}
-      <aside className="hidden md:flex md:w-64 lg:w-68 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] sticky top-0 h-screen p-5 justify-between">
+      <aside className="dq-sidebar hidden md:flex md:w-64 lg:w-68 shrink-0 flex-col border-r sticky top-0 h-screen p-5 justify-between">
         <div className="space-y-6">
           <div className="px-2">
             <span className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -125,7 +125,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openQuickAdd()}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+              className="dq-button-primary w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Add task</span>
@@ -133,7 +133,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 text-sm font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-100/70 dark:hover:bg-teal-900/35 transition-colors"
+              className="dq-button-secondary w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors"
             >
               <Sparkles className="h-4 w-4" />
               <span>Assistant</span>
@@ -175,7 +175,7 @@ export default function App() {
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Compact sticky top header (<= 56px tall for mobile sticky cap) */}
-        <header className="sticky top-0 z-30 h-14 flex items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-[#0D1117]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-safe">
+        <header className="dq-topbar sticky top-0 z-30 h-14 flex items-center justify-between gap-4 border-b backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-safe">
           <div className="flex items-center gap-3 min-w-0">
             <span className="md:hidden font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               DayQuest
@@ -232,7 +232,7 @@ export default function App() {
 
             {/* Notifications popover */}
             {notifOpen && (
-              <div className="absolute right-0 top-12 w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
+              <div className="dq-popover absolute right-0 top-12 w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <span className="font-display text-sm font-semibold">Reminders</span>
                   <button type="button" onClick={() => setNotifOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">
@@ -257,7 +257,7 @@ export default function App() {
         </header>
 
         {/* Scrollable main workspace */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+        <main className="dq-main flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
           {store.syncMessage && (
             <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
               {store.syncMessage}
@@ -353,7 +353,7 @@ export default function App() {
       {/* Fixed 5-tab mobile bottom navigation bar (<= 64px height) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
+        className="dq-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center h-16 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md"
       >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
@@ -379,7 +379,7 @@ export default function App() {
         type="button"
         aria-label="Plan my day"
         onClick={() => setPlanning(true)}
-        className="md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-teal-900/20 ring-4 ring-white/80 dark:ring-[#0D1117]/80"
+        className="dq-fab md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
         <Sparkles className="h-5 w-5" />
       </button>
