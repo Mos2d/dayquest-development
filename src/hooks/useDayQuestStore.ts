@@ -59,6 +59,7 @@ import type {
   FocusSession,
   Goal,
   Habit,
+  HabitSettings,
   InAppNotification,
   SharedFamilyTask,
   Task,
@@ -1164,13 +1165,29 @@ export function useDayQuestStore() {
   }, []);
 
   // --- Habits ---
-  const updateHabitDetails = useCallback((id: string, details: Pick<Habit, 'title' | 'unit'>) => {
+  const updateHabitDetails = useCallback((id: string, details: HabitSettings) => {
     const title = details.title.trim().slice(0, 120);
     const unit = details.unit.trim().slice(0, 30);
     if (!title || !unit) return;
     setState(prev => ({
       ...prev,
-      habits: prev.habits.map(habit => habit.id === id ? { ...habit, title, unit } : habit),
+      habits: prev.habits.map(habit => habit.id === id ? {
+        ...habit,
+        title,
+        unit,
+        categoryId: details.categoryId,
+        scheduleType: details.scheduleType,
+        daysOfWeek: details.daysOfWeek,
+        weeklyTarget: Math.max(1, Math.min(7, Math.round(details.weeklyTarget || 1))),
+        dailyTarget: Math.max(1, Math.round(details.dailyTarget || 1)),
+        restDays: details.restDays,
+        paused: details.paused,
+        graceDays: Math.max(0, Math.min(7, Math.round(details.graceDays || 0))),
+        required: details.required,
+        missedPenaltyXp: Math.max(0, Math.round(details.missedPenaltyXp || 0)),
+        xpReward: Math.max(0, Math.round(details.xpReward || 0)),
+        isPrivateReligious: details.isPrivateReligious,
+      } : habit),
     }));
   }, []);
 

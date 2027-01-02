@@ -1,7 +1,8 @@
 import { DialogSheet } from './DialogSheet';
+import { HabitSettingsSheet } from './HabitSettingsSheet';
 import React, { useMemo, useState } from 'react';
 import {
-  CalendarClock,
+  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -17,7 +18,7 @@ import {
 import { calculateHabitStreak, formatTimeDisplay } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import { readOrder, sortAnytime } from '../lib/taskOrder';
-import type { Category, Habit, Task, UserProfile, XpTransaction } from '../types/dayquest';
+import type { Category, Habit, HabitSettings, Task, UserProfile, XpTransaction } from '../types/dayquest';
 
 interface Props {
   profile: UserProfile;
@@ -30,10 +31,13 @@ interface Props {
   onEditTask: (task: Task) => void;
   onPostponeTask: (id: string) => void;
   onQuickAdd: () => void;
+  onOpenTasks: () => void;
+  onOpenCalendar: (day: boolean) => void;
+  onOpenHabits: () => void;
   onOpenFocus: (taskId?: string) => void;
   onOpenAi: (initialMode?: string) => void;
   onIncrementHabit: (habitId: string, delta?: number) => void;
-  onUpdateHabitDetails: (id: string, details: Pick<Habit, 'title' | 'unit'>) => void;
+  onUpdateHabitDetails: (id: string, details: HabitSettings) => void;
 }
 
 export const TodayView: React.FC<Props> = ({
@@ -47,6 +51,9 @@ export const TodayView: React.FC<Props> = ({
   onEditTask,
   onPostponeTask,
   onQuickAdd,
+  onOpenTasks,
+  onOpenCalendar,
+  onOpenHabits,
   onOpenFocus,
   onOpenAi,
   onIncrementHabit,
@@ -55,7 +62,7 @@ export const TodayView: React.FC<Props> = ({
   const [showCompleted, setShowCompleted] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [habitEditorOpen, setHabitEditorOpen] = useState(false);
-  const [habitDraft, setHabitDraft] = useState({ id: '', title: '', unit: '' });
+  const [habitDraft, setHabitDraft] = useState<Habit | null>(null);
   const [taskSort, setTaskSort] = useState<'custom' | 'priority' | 'title'>('custom');
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const today = getTodayIso();
@@ -213,10 +220,10 @@ export const TodayView: React.FC<Props> = ({
                 type="button"
                 aria-label={`Move "${task.title}" to tomorrow`}
                 onClick={() => onPostponeTask(task.id)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
-                title="Postpone to tomorrow"
+                className="dq-quiet-action min-h-11 max-w-24 rounded-xl px-2 text-xs leading-tight font-semibold"
+                title="Move to tomorrow"
               >
-                <CalendarClock className="h-4 w-4" />
+                Move to tomorrow
               </button>
             </div>
           )}
@@ -315,7 +322,7 @@ export const TodayView: React.FC<Props> = ({
           <section aria-labelledby="schedule-heading" className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 id="schedule-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Today&apos;s schedule
+                <button type="button" onClick={() => onOpenCalendar(true)} className="dq-section-link">Today&apos;s schedule <ArrowUpRight className="size-4" aria-hidden="true" /></button>
               </h2>
               <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 {scheduledBlocks.length} blocks
@@ -402,7 +409,7 @@ export const TodayView: React.FC<Props> = ({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 id="unscheduled-heading" className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                    Today&apos;s tasks
+                    <button type="button" onClick={onOpenTasks} className="dq-section-link">Today&apos;s tasks <ArrowUpRight className="size-4" aria-hidden="true" /></button>
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{temporary ? 'Order not saved' : taskSort === 'custom' ? 'Custom order on this device' : 'Unscheduled'}</p>
                 </div>
@@ -448,7 +455,7 @@ export const TodayView: React.FC<Props> = ({
           {/* Daily recurring habits */}
           <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3.5">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-              Daily habits
+              <button type="button" onClick={onOpenHabits} className="dq-section-link">Daily habits <ArrowUpRight className="size-4" aria-hidden="true" /></button>
             </h2>
             {habits.filter((h) => !h.paused).length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">No active habits yet. Add one in Goals.</p>
@@ -463,9 +470,9 @@ export const TodayView: React.FC<Props> = ({
                     return (
                       <div key={h.id} className="flex items-center justify-between gap-3">
                         <button type="button" aria-label={`Edit habit ${h.title}`} onClick={() => {
-                          setHabitDraft({ id: h.id, title: h.title, unit: h.unit || 'sessions' });
+                          setHabitDraft({ ...h, unit: h.unit || 'sessions' });
                           setHabitEditorOpen(true);
-                        }} className="min-h-11 min-w-0 flex-1 rounded-lg text-left hover:text-teal-700 dark:hover:text-teal-300">
+                        }} className="dq-quiet-action min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left">
                           <p className={`text-sm font-medium truncate ${done ? 'text-teal-700 dark:text-teal-400' : 'text-slate-900 dark:text-slate-100'}`}>
                             {h.title}
                           </p>
@@ -495,7 +502,7 @@ export const TodayView: React.FC<Props> = ({
           {/* Upcoming deadlines */}
           <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3.5">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-              Upcoming deadlines
+              <button type="button" onClick={() => onOpenCalendar(false)} className="dq-section-link">Upcoming deadlines <ArrowUpRight className="size-4" aria-hidden="true" /></button>
             </h2>
             {upcomingDeadlines.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">Clear horizon — no upcoming deadlines.</p>
@@ -543,26 +550,17 @@ export const TodayView: React.FC<Props> = ({
       </div>
 
       {/* Optional Daily Review Modal */}
-      <DialogSheet open={habitEditorOpen} onClose={() => setHabitEditorOpen(false)} label="Edit habit" className="max-w-sm p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Edit habit</h2>
-        <form className="mt-3 space-y-3" onSubmit={event => {
-          event.preventDefault();
-          if (!habitDraft.title.trim() || !habitDraft.unit.trim()) return;
+      {habitDraft && <HabitSettingsSheet
+        open={habitEditorOpen}
+        draft={habitDraft}
+        categories={categories}
+        onChange={patch => setHabitDraft({ ...habitDraft, ...patch })}
+        onClose={() => setHabitEditorOpen(false)}
+        onSave={() => {
           onUpdateHabitDetails(habitDraft.id, habitDraft);
           setHabitEditorOpen(false);
-        }}>
-          <label className="dq-field-label">Habit name
-            <input data-initial-focus required maxLength={120} className="dq-field" value={habitDraft.title} onChange={event => setHabitDraft({ ...habitDraft, title: event.target.value })} />
-          </label>
-          <label className="dq-field-label">Unit
-            <input required maxLength={30} className="dq-field" value={habitDraft.unit} onChange={event => setHabitDraft({ ...habitDraft, unit: event.target.value })} />
-          </label>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="min-h-11 rounded-xl px-4 text-sm" onClick={() => setHabitEditorOpen(false)}>Cancel</button>
-            <button type="submit" className="dq-button-primary min-h-11 rounded-xl px-4 text-sm font-semibold text-white">Save changes</button>
-          </div>
-        </form>
-      </DialogSheet>
+        }}
+      />}
 
       <DialogSheet open={showReview} onClose={() => setShowReview(false)} label="Daily review" className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">

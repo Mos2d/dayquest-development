@@ -196,7 +196,9 @@ export const TaskModal: React.FC<Props> = ({
   };
 
   return (
-    <DialogSheet open={open} onClose={onClose} label={editingTask ? 'Edit task' : 'Add task'} className="max-w-lg p-5 sm:p-6">
+    <DialogSheet open={open} onClose={onClose} label={editingTask ? 'Edit task' : 'Add task'} className="dq-task-sheet max-w-lg">
+      <form onSubmit={handleSubmit} className="dq-task-form">
+        <div className="px-5 pt-4 pb-3 sm:px-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -212,7 +214,8 @@ export const TaskModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        </div>
+        <div className="dq-task-form-body space-y-4 px-5 py-4 sm:px-6">
           <div>
             <label htmlFor="task-title" className="dq-field-label mb-1">
               What do you need to do?
@@ -249,24 +252,28 @@ export const TaskModal: React.FC<Props> = ({
             </div>
           </div>
 
-          {!isInbox && <>
+          {!isInbox && <div>
             <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               {['Anytime','Find a time','Fixed time'].map(option =>
                 <button key={option} type="button" aria-pressed={mode === option}
                   className="min-h-11 flex-1 rounded-lg text-xs font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
                   onClick={()=>{ setMode(option); setLocked(option === 'Fixed time'); setError(''); }}>{option}</button>)}
             </div>
-            {mode === 'Find a time' && <label className="flex items-center justify-between text-sm">
+            <Reveal open={mode === 'Find a time'}>
+              <fieldset disabled={mode !== 'Find a time'} className="space-y-2 px-1 pt-3 pb-1">
+              <label className="flex items-center justify-between gap-2 text-sm">
               How many minutes do you need?
               <input type="number" min={5} max={1440} required value={estimatedMinutes}
                 onChange={e=>{ setEstimatedMinutes(e.target.value === '' ? '' : Number(e.target.value)); setError(''); }}
                 className="min-h-11 w-24 rounded-xl border bg-transparent px-3"/>
-            </label>}
-            {mode === 'Find a time' && <p role="status" className="text-sm">{slot
+            </label>
+            <p role="status" className="text-sm">{slot
               ? slot.startTime + ' – ' + slot.endTime + ' · Fits your available hours'
-              : 'No free slot. Try another date or Anytime.'}</p>}
-            {mode === 'Fixed time' && (
-              <div className="grid grid-cols-2 gap-3">
+              : 'No free slot. Try another date or Anytime.'}</p>
+              </fieldset>
+            </Reveal>
+            <Reveal open={mode === 'Fixed time'}>
+              <fieldset disabled={mode !== 'Fixed time'} className="grid grid-cols-2 gap-3 px-1 pt-3 pb-1">
                 <div>
                   <label htmlFor="task-start" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Start time
@@ -291,9 +298,9 @@ export const TaskModal: React.FC<Props> = ({
                     className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums"
                   />
                 </div>
-              </div>
-            )}
-          </>}
+              </fieldset>
+            </Reveal>
+          </div>}
           <details ref={details} className="group space-y-4">
             <summary className="dq-button-secondary flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-4 text-sm font-semibold">
               Task details · {visibility === 'family' ? 'Family' : 'Private'}
@@ -500,12 +507,13 @@ export const TaskModal: React.FC<Props> = ({
                     onChange={(e) => setVisibility(e.target.checked ? 'family' : 'private')}
                     className="h-4 w-4 rounded accent-teal-700"
                   />
-                  <span>{visibility === 'family' ? 'Shared with family' : 'Only me'}</span>
+                  <span>Shared with family</span>
                 </label>
               </div>
           </details>
+        </div>
 
-          <div className="sticky bottom-0 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur dark:border-slate-800 dark:bg-[#161B22]/95">
+          <div className="dq-task-form-footer flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 pt-3 dark:border-slate-800 sm:px-6">
             {editingTask && onDelete ? (
               <button
                 type="button"

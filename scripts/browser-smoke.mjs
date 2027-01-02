@@ -95,6 +95,13 @@ try {
     const editor = page.getByRole('dialog', { name: 'Add task' });
     const title = editor.getByLabel('What do you need to do?');
     assert.ok(await title.evaluate(el => el === el.ownerDocument.activeElement));
+    await activate(editor.getByRole('button', { name: 'Find a time', exact: true }));
+    await editor.getByLabel('How many minutes do you need?').waitFor({ state: 'visible' });
+    await activate(editor.getByRole('button', { name: 'Fixed time', exact: true }));
+    await editor.getByLabel('Start time', { exact: true }).waitFor({ state: 'visible' });
+    assert.ok(await editor.getByLabel('How many minutes do you need?').isDisabled());
+    await activate(editor.getByRole('button', { name: 'Anytime', exact: true }));
+    assert.ok(await editor.getByLabel('Start time', { exact: true }).isDisabled());
     assert.equal(await editor.getByLabel('Priority').isVisible(), false);
     await activate(editor.getByText(/Task details/));
     await editor.getByLabel('Priority').waitFor({ state: 'visible' });
@@ -103,6 +110,19 @@ try {
     await editor.getByRole('checkbox', { name: /Measurable progress/ }).check();
     await editor.locator('#prog-tgt').waitFor({ state: 'visible' });
     await editor.getByRole('checkbox', { name: /Measurable progress/ }).uncheck();
+    const share = editor.getByRole('checkbox', { name: 'Shared with family', exact: true });
+    await share.check();
+    await share.uncheck();
+    assert.equal(await share.count(), 1);
+    assert.ok(await editor.evaluate(el => {
+      const body = el.querySelector('.dq-task-form-body');
+      const footer = el.querySelector('.dq-task-form-footer');
+      body.scrollTop = 0;
+      const top = footer.getBoundingClientRect().top;
+      body.scrollTop = body.scrollHeight;
+      return body.scrollTop > 0 && Math.abs(footer.getBoundingClientRect().top - top) < 1 &&
+        body.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1;
+    }), 'Form scrolls independently from its action footer');
     const priority = editor.getByLabel('Priority');
     assert.equal(await priority.evaluate(el => getComputedStyle(el).alignItems), 'center');
     assert.ok(await editor.evaluate(el => {
@@ -114,6 +134,9 @@ try {
     await activate(editor.getByRole('button', { name: 'Add task', exact: true }));
     await editor.waitFor({ state: 'hidden' });
     assert.ok(await add.evaluate(el => el === el.ownerDocument.activeElement));
+    await activate(page.getByRole('button', { name: "Today's tasks", exact: true }));
+    assert.equal(await nav.getByRole('button', { name: 'Tasks', exact: true }).getAttribute('aria-current'), 'page');
+    await activate(nav.getByRole('button', { name: 'Today', exact: true }));
     await activate(page.getByRole('button', { name: 'Complete "Water the demo garden"' }));
     await activate(page.getByRole('button', { name: /Completed \(/ }));
     assert.ok(await page.getByRole('button', { name: 'Mark "Water the demo garden" incomplete' }).isVisible());
@@ -131,9 +154,16 @@ try {
     await activate(editHabit);
     const habit = page.getByRole('dialog', { name: 'Edit habit' });
     await habit.getByLabel('Habit name').fill('Demo morning routine');
+    await habit.getByLabel('Daily target').fill('9');
     await activate(habit.getByRole('button', { name: 'Save changes' }));
     await habit.waitFor({ state: 'hidden' });
     assert.ok(await page.getByRole('button', { name: 'Edit habit Demo morning routine' }).isVisible());
+    await activate(page.getByRole('button', { name: 'Daily habits', exact: true }));
+    assert.equal(await page.getByRole('tab', { name: /^Recurring Habits/ }).getAttribute('aria-selected'), 'true');
+    await activate(nav.getByRole('button', { name: 'Today', exact: true }));
+    await activate(page.getByRole('button', { name: "Today's schedule", exact: true }));
+    assert.equal(await nav.getByRole('button', { name: 'Calendar', exact: true }).getAttribute('aria-current'), 'page');
+    await activate(nav.getByRole('button', { name: 'Today', exact: true }));
     await activate(page.getByRole('button', { name: mobile ? 'Open focus timer' : 'Focus timer', exact: true }));
     const timer = page.getByRole('dialog', { name: 'Focus timer' });
     await activate(timer.getByRole('button', { name: 'Custom', exact: true }));

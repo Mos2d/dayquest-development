@@ -16,6 +16,7 @@ import { parseTimeToMinutes, formatMinutesToTime, buildGoogleCalendarUrl, detect
 import type { Category, Goal, Task } from '../types/dayquest';
 
 interface Props {
+  initialMode?: CalMode;
   tasks: Task[];
   goals: Goal[];
   categories: Category[];
@@ -30,6 +31,7 @@ interface Props {
 type CalMode = 'day' | 'week' | 'month';
 
 export const CalendarView: React.FC<Props> = ({
+  initialMode = 'week',
   tasks,
   goals,
   categories,
@@ -40,7 +42,7 @@ export const CalendarView: React.FC<Props> = ({
   onEditTask,
   onQuickAddForDate,
 }) => {
-  const [mode, setMode] = useState<CalMode>('week');
+  const [mode, setMode] = useState<CalMode>(initialMode);
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [movingTask, setMovingTask] = useState<Task | null>(null);
   const [moveDate, setMoveDate] = useState('');

@@ -6,6 +6,7 @@ import { getTodayIso } from '../data/seedData';
 import type { Category, Goal, GoalHorizon, Habit } from '../types/dayquest';
 
 interface Props {
+  initialTab?: 'goals' | 'habits';
   goals: Goal[];
   habits: Habit[];
   categories: Category[];
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export const GoalsView: React.FC<Props> = ({
+  initialTab = 'goals',
   goals,
   habits,
   categories,
@@ -34,7 +36,7 @@ export const GoalsView: React.FC<Props> = ({
   onToggleHabitPause,
   onDeleteHabit,
 }) => {
-  const [subTab, setSubTab] = useState<'goals' | 'habits'>('goals');
+  const [subTab, setSubTab] = useState<'goals' | 'habits'>(initialTab);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showHabitModal, setShowHabitModal] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);

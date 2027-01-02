@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -38,6 +38,18 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
 export default function App() {
   const store = useDayQuestStore();
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [goalsStart, setGoalsStart] = useState<'goals' | 'habits'>('goals');
+  const [calendarStart, setCalendarStart] = useState<'day' | 'week' | 'month'>('week');
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab]);
+  const navigateTab = (tab: NavTab) => {
+    if (tab !== activeTab) {
+      setGoalsStart('goals');
+      setCalendarStart('week');
+      setActiveTab(tab);
+    }
+  };
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [defaultTaskDate, setDefaultTaskDate] = useState<string | undefined>(undefined);
@@ -113,7 +125,7 @@ export default function App() {
                   key={id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => navigateTab(id)}
                   className={`w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-teal-50 dark:bg-teal-900/25 text-teal-800 dark:text-teal-200'
@@ -284,6 +296,9 @@ export default function App() {
               onEditTask={openEditTask}
               onPostponeTask={store.postponeTaskToTomorrow}
               onQuickAdd={() => openQuickAdd()}
+              onOpenTasks={() => navigateTab('tasks')}
+              onOpenCalendar={day => { setCalendarStart(day ? 'day' : 'month'); setActiveTab('calendar'); }}
+              onOpenHabits={() => { setGoalsStart('habits'); setActiveTab('goals'); }}
               onOpenFocus={openFocusForTask}
               onOpenAi={() => setPlanning(true)}
               onIncrementHabit={store.incrementHabit}
@@ -308,6 +323,7 @@ export default function App() {
 
           {activeTab === 'calendar' && (
             <CalendarView
+              initialMode={calendarStart}
               tasks={store.tasks}
               goals={store.goals}
               categories={store.categories}
@@ -324,6 +340,7 @@ export default function App() {
 
           {activeTab === 'goals' && (
             <GoalsView
+              initialTab={goalsStart}
               goals={store.goals}
               habits={store.habits}
               categories={store.categories}
@@ -373,7 +390,7 @@ export default function App() {
               key={id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => setActiveTab(id)}
+              onClick={() => navigateTab(id)}
               className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 transition-colors ${
                 active ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
               }`}

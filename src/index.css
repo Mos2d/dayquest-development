@@ -449,6 +449,24 @@
 }
 .dq-reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .dq-reveal-content { min-block-size: 0; overflow: clip; }
+.dq-quiet-action, .dq-section-link {
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.dq-quiet-action:hover, .dq-section-link:hover {
+  background: var(--dq-brand-soft);
+  color: var(--dq-ink);
+}
+.dq-quiet-action:active, .dq-section-link:active { transform: scale(.98); }
+.dq-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  padding-inline: .375rem;
+  border-radius: .625rem;
+  text-align: start;
+}
+.dq-section-link svg { flex-shrink: 0; color: var(--dq-muted); }
 .dq-reveal[data-open="true"] .dq-reveal-content { overflow-clip-margin: 4px; }
 .dq-priority { color: #9b480d; font-size: .8125rem; font-weight: 650; text-transform: capitalize; }
 .dark .dq-priority { color: #ffc27c; }
@@ -480,6 +498,13 @@
 }
 
 .dq-dialog[open] { opacity: 1; transform: none; }
+.dq-dialog.dq-task-sheet { overflow: hidden; padding: 0; }
+.dq-task-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 90dvh; }
+.dq-task-form-body { overflow-y: auto; overscroll-behavior: contain; }
+.dq-task-form-footer { background: var(--dq-surface); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+@media (max-width: 639px) {
+  .dq-task-form { max-height: 94dvh; }
+}
 .dq-dialog::backdrop { background: rgb(10 22 25 / .54); transition: background-color 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
 .dq-dialog:not([open])::backdrop { background: transparent; }
 html:has(.dq-dialog[open]) { overflow: hidden; }
