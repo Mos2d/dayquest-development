@@ -199,10 +199,16 @@ try {
       await draftAssistant.getByRole('textbox', { name: 'Ask the assistant' }).fill(text);
       await activate(draftAssistant.getByRole('button', { name: 'Send', exact: true }));
     };
-    for (const prompt of ['Create a grocery list', 'Edit my study task']) {
+    for (const prompt of ['Create a grocery list', 'Edit my study task', 'make the groceries task tomorrow be on the day after it instead']) {
       await send(prompt);
-      assert.match(await draftAssistant.getByRole('alert').innerText(), /only drafts new tasks/);
+      await draftAssistant.getByText(/I can draft new tasks, but I can’t make that change yet/).last().waitFor();
+      assert.equal(await page.getByRole('dialog', { name: 'Add task' }).count(), 0);
     }
+    await send('What do I have tomorrow?');
+    await draftAssistant.getByText(/You have .*tomorrow/).waitFor();
+    assert.equal(await page.getByRole('dialog', { name: 'Add task' }).count(), 0);
+    await send('Hello there');
+    await draftAssistant.getByText(/In demo mode, I can draft tasks/).waitFor();
     await send('create a study session at 5pm on wednesday, thursday, and friday');
     const draftEditor = page.getByRole('dialog', { name: 'Add task' });
     for (const [index, day] of ['06', '07', '08'].entries()) {

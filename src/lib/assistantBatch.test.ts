@@ -2,16 +2,38 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDefaultPreferences } from '../data/seedData';
 import { assistantPermission, readAssistantProposal, taskFromAssistantDraft, validateAssistantBatch } from './assistantBatch';
+import { classifyLocalRequest } from './assistantIntent';
 
 const today = '2027-01-02';
 const draft = { title: 'Study', visibility: 'private' } as const;
 
 test('mock Gemini proposals preserve clarification and unsupported actions separately from drafts', () => {
-  const mock = readAssistantProposal({ question: ' Did you mean Wednesday? ', unsupported: 'List edits are unsupported.', drafts: [draft] });
+  const mock = readAssistantProposal({ question: ' Did you mean Wednesday? ', actions: [
+    { entity: 'task', operation: 'create', task: draft },
+    { entity: 'list', operation: 'modify', task: draft },
+    { entity: 'task', operation: 'delete', task: draft },
+    { entity: 'note', operation: 'create', task: draft },
+    { entity: 'unknown', operation: 'create', task: draft },
+  ] });
   assert.equal(mock.question, 'Did you mean Wednesday?');
-  assert.equal(mock.unsupported, 'List edits are unsupported.');
+  assert.match(mock.unsupported, /can’t make that change/);
   assert.deepEqual(mock.drafts, [draft]);
   assert.ok('question' in validateAssistantBatch(readAssistantProposal(null).drafts, today));
+});
+
+test('distinguishes requests to modify existing items, create tasks, and read data', () => {
+  for (const [text, intent] of [
+    ['make the groceries task tomorrow be on the day after it instead', 'unsupported'],
+    ['Could you make my grocery task due Friday?', 'unsupported'],
+    ['I want you to delete the groceries task', 'unsupported'],
+    ['Please create a shared family list', 'unsupported'],
+    ['Make a note about dinner', 'unsupported'],
+    ['Mark the groceries task complete', 'unsupported'],
+    ['Create a task to delete old screenshots', 'create_task'],
+    ['create a study session at 5pm on wednesday, thursday, and friday', 'create_task'],
+    ['What do I have tomorrow?', 'task_query'],
+    ['Hello there', 'chat'],
+  ]) assert.equal(classifyLocalRequest(text), intent, text);
 });
 
 test('rejects malformed Gemini drafts without dropping valid siblings', () => {

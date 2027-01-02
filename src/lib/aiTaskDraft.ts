@@ -1,22 +1,13 @@
 import type { AiTaskDraft } from '../types/dayquest';
+import { classifyLocalRequest } from './assistantIntent';
 
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const day = '(?:' + weekdays.join('|') + ')';
 const weekdaySuffix = new RegExp('\\s+(?:on\\s+)?(' + day + '(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s+)' + day + ')*)(?=\\s+(?:at|for)\\s+|$)', 'i');
 
-export function isUnsupportedAssistantAction(text: string): boolean {
-  const request = text.trim().replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+|i (?:want|need) to\s+)?(?:please\s+)?/i, '');
-  return /^(?:edit|modify|update|delete|remove|rename|move|reschedule|complete)\b/i.test(request)
-    || /^(?:create|add|make)\s+(?:(?:a|an|new|shopping|grocery|personal)\s+)*(?:list|note|goal|habit)\b/i.test(request);
-}
-
 export function parseAiTaskDraft(text: string, today: string): AiTaskDraft | null {
   const normalized = text.trim().replace(/[?.!]+$/, '');
-  if (isUnsupportedAssistantAction(normalized)) return null;
-  const looksLikeTask = /^(?:please\s+)?(?:(?:can|could) you\s+)?(?:create|add|make)\s+\S/i.test(normalized)
-    || /^(please\s+)?i\s+want\s+to\b/i.test(normalized)
-    || /^remind\s+me\s+to\b/i.test(normalized);
-  if (!looksLikeTask) return null;
+  if (classifyLocalRequest(normalized) !== 'create_task') return null;
 
   const command = normalized
     .replace(/^(please\s+)?(?:can you\s+)?(?:create|add|make)\s+(?:(?:a\s+)?(?:new\s+)?(?:personal\s+|shared\s+family\s+)?task\s*)?(?:for\s+me\s+)?(?:to|about)?\s*/i, '')

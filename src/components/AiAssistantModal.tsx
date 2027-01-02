@@ -3,8 +3,9 @@ import { DialogSheet } from './DialogSheet';
 import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
-import { getTodayIso } from '../data/seedData';
-import { isUnsupportedAssistantAction, parseAiTaskDraft } from '../lib/aiTaskDraft';
+import { addDaysIso, getTodayIso } from '../data/seedData';
+import { parseAiTaskDraft } from '../lib/aiTaskDraft';
+import { classifyLocalRequest, unsupportedActionReply } from '../lib/assistantIntent';
 import { readAssistantProposal, validateAssistantBatch } from '../lib/assistantBatch';
 import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
@@ -107,6 +108,12 @@ export const AiAssistantModal: React.FC<Props> = ({
       rawDrafts = proposal.drafts;
       unsupported = proposal.unsupported;
       automatic = !pending && !unsupported;
+      if (!proposal.drafts.length && !unsupported) {
+        setPending(null);
+        setPrompt('');
+        reply(proposal.message || 'I didn’t find a new task to draft. What would you like to do?');
+        return;
+      }
     } else {
       const explicitDate = /\b\d{4}-\d{2}-\d{2}\b/;
       const localText = pending?.offlineDate ? request.replace(pending.offlineDate, () => text) : text;
@@ -116,6 +123,10 @@ export const AiAssistantModal: React.FC<Props> = ({
       }
       const drafts: AiTaskDraft[] = [];
       for (const part of localText.split(/\s*(?:[;\n]|\band\s+(?=(?:create|add|remind)\b))\s*/i).filter(Boolean)) {
+        if (classifyLocalRequest(part) !== 'create_task') {
+          unsupported = unsupportedActionReply;
+          continue;
+        }
         const date = part.match(explicitDate)?.[0];
         const draft = parseAiTaskDraft(date ? part.replace(new RegExp('\\s+(?:on\\s+)?' + date), '') : part, today);
         if (!draft) {
@@ -140,7 +151,8 @@ export const AiAssistantModal: React.FC<Props> = ({
     }
     if (unsupported && Array.isArray(rawDrafts) && !rawDrafts.length) {
       setPending(null);
-      setError(unsupported);
+      setPrompt('');
+      reply(unsupported);
       return;
     }
     const checked = validateAssistantBatch(rawDrafts, today);
@@ -168,16 +180,35 @@ export const AiAssistantModal: React.FC<Props> = ({
     const text = (customPrompt ?? prompt).trim();
     if (!text || loading) return;
     setConversation((prev) => [...prev, { role: 'user' as const, text }].slice(-6));
-    if (mode === 'chat' && isUnsupportedAssistantAction(text)) {
-      setResult(null);
-      setError('The assistant only drafts new tasks. Use the relevant DayQuest screen to create lists or change existing items.');
-      return;
-    }
     if (mode === 'chat') {
-      setLoading(true);
       setError('');
       setResult(null);
       setReady(null);
+      const intent = classifyLocalRequest(text);
+      if (intent === 'task_query' && !pending && !/[;\n]|\band\b/i.test(text)) {
+        const tomorrow = /\btomorrow\b/i.test(text);
+        const date = tomorrow ? addDaysIso(1) : today;
+        const when = tomorrow ? 'tomorrow' : 'today';
+        const due = tasks.filter(task => task.dueDate === date && task.status !== 'archived');
+        const names = due.slice(0, 6).map(task => task.title).join('; ');
+        reply(due.length ? 'You have ' + due.length + (due.length === 1 ? ' task ' : ' tasks ') + when + ': ' + names
+          + (due.length > 6 ? '; and ' + (due.length - 6) + ' more.' : '.')
+          : 'You have no tasks dated ' + when + '.');
+        setPrompt('');
+        return;
+      }
+      if (intent === 'unsupported' && !/[;\n]|\band\b/i.test(text)) {
+        setPending(null);
+        setPrompt('');
+        reply(unsupportedActionReply);
+        return;
+      }
+      if (intent === 'chat' && !pending && !auth.currentUser && !/[;\n]/.test(text)) {
+        setPrompt('');
+        reply('In demo mode, I can draft tasks or tell you what tasks you have today or tomorrow.');
+        return;
+      }
+      setLoading(true);
       const controller = new AbortController();
       requestController.current = controller;
       try {

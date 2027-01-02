@@ -1,14 +1,23 @@
 import type { AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
+import { canAssistantAct, unsupportedActionReply } from './assistantIntent';
 
 export type NewTask = Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>;
 export const MAX_ASSISTANT_TASKS = 10;
 
 export function readAssistantProposal(raw: unknown) {
   const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const actions = Array.isArray(data.actions) ? data.actions : [];
+  const drafts: unknown[] = [];
+  let hasUnsupported = false;
+  for (const action of actions) {
+    if (canAssistantAct(action?.entity, action?.operation)) drafts.push(action.task);
+    else hasUnsupported = true;
+  }
   return {
     question: typeof data.question === 'string' ? data.question.trim().slice(0, 300) : '',
-    unsupported: typeof data.unsupported === 'string' ? data.unsupported.trim().slice(0, 300) : '',
-    drafts: data.drafts,
+    message: typeof data.message === 'string' ? data.message.trim().slice(0, 600) : '',
+    unsupported: hasUnsupported ? unsupportedActionReply : '',
+    drafts,
   };
 }
 
