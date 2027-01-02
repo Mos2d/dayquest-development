@@ -4,6 +4,7 @@ import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
+import { parseAiTaskDraft } from '../lib/aiTaskDraft';
 import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
 interface Props {
@@ -58,31 +59,11 @@ export const AiAssistantModal: React.FC<Props> = ({
 
   const runRulesFallback = onPlan;
 
-  const parseTaskDraft = (text: string): AiTaskDraft | null => {
-    const normalized = text.trim();
-    const command = normalized.replace(/^(please\s+)?(create|add|make)\s+(a\s+|a\s+new\s+)?(personal\s+|shared\s+family\s+)?task\s*(to\s+|about\s+)?/i, '');
-    const title = command.replace(/\s+(tomorrow|today|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|for\s+\d+\s+minutes?).*$/i, '').trim();
-    if (!/\b(task|todo|to)\b/i.test(normalized) || title.length < 2) return null;
-    const minutes = normalized.match(/(\d+)\s*(?:minutes?|mins?)/i)?.[1];
-    const dueDate = /tomorrow/i.test(normalized) ? new Date(Date.now() + 86400000).toISOString().slice(0, 10) : /today/i.test(normalized) ? today : undefined;
-    const timeMatch = normalized.match(/(?:at\s+)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
-    let startTime: string | undefined;
-    if (timeMatch) {
-      let hour = Number(timeMatch[1]);
-      const minute = Number(timeMatch[2] || 0);
-      const meridiem = timeMatch[3]?.toLowerCase();
-      if (meridiem === 'pm' && hour < 12) hour += 12;
-      if (meridiem === 'am' && hour === 12) hour = 0;
-      startTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-    }
-    return { title: title.slice(0, 140), dueDate, estimatedMinutes: minutes ? Number(minutes) : 30, startTime, visibility: /family|shared/i.test(normalized) ? 'family' : 'private' };
-  };
-
   const handleAsk = async (mode: string, customPrompt?: string) => {
     const text = (customPrompt ?? prompt).trim();
     if (!text) return;
     setConversation((prev) => [...prev, { role: 'user' as const, text }].slice(-6));
-    const draft = parseTaskDraft(text);
+    const draft = parseAiTaskDraft(text, today);
     if (draft) {
       setConversation((prev) => [...prev, { role: 'assistant' as const, text: 'I prepared a task draft. Review the fields and confirm it in the task editor.' }].slice(-6));
       onCreateTaskDraft(draft);
