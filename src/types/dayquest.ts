@@ -202,6 +202,7 @@ export interface UserPreferences {
   theme: ThemeMode;
   reduceMotion: boolean;
   timezone: string;
+  planningBreak?: number;
   availabilityStart: string; // HH:MM
   availabilityEnd: string; // HH:MM
   quietHoursStart: string;

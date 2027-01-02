@@ -130,6 +130,46 @@ test('buildRulesBasedPlan avoids occupied time blocks', () => {
   assert.equal(plan.suggestedTasks[0].startTime, '10:10');
 });
 
+const day = '2027-01-02';
+const flexible = (id: string, patch: Partial<Task> = {}) => ({
+  id, title: 'Same name', status: 'todo', priority: 'medium', dueDate: day,
+  estimatedMinutes: 30, ...patch,
+} as Task);
+const windowForDay = { todayDate: day, availabilityStart: '08:00', availabilityEnd: '12:00', earliest: 540 };
+
+test('weekly class reserves the same weekday without changing the original', () => {
+  const lesson = flexible('class',{dueDate:'2026-12-26',recurrence:'weekly',startTime:'09:00',endTime:'10:00'});
+  const plan = buildRulesBasedPlan({...windowForDay,tasks:[lesson,flexible('read')]});
+  assert.equal(plan.suggestedTasks[0].startTime,'10:10');
+  assert.equal(lesson.dueDate,'2026-12-26');
+});
+
+test('preserves private commitments, excludes locked/inbox/future work and never shrinks long tasks', () => {
+  const tasks = [flexible('private', { startTime:'09:00', endTime:'10:00', isPrivateReligious:true }),
+    flexible('locked',{locked:true}), flexible('future',{dueDate:'2027-01-03'}), flexible('inbox',{isInbox:true}),
+    flexible('long',{estimatedMinutes:180, priority:'urgent'}), flexible('short')];
+  const result = buildRulesBasedPlan({...windowForDay,tasks});
+  assert.deepEqual(result.candidates.map(t=>t.id), ['long','short']);
+  assert.deepEqual(result.suggestedTasks.map(t=>[t.id,t.startTime]), [['short','10:10']]);
+  assert.equal(tasks[5].startTime, undefined);
+});
+
+test('earlier deadlines then priority; edits reserve gaps and skipping frees them', () => {
+  const tasks = [flexible('urgent',{priority:'urgent'}), flexible('late',{dueDate:'2027-01-01'}), flexible('low',{priority:'low'})];
+  const options = {...windowForDay,tasks};
+  assert.deepEqual(buildRulesBasedPlan(options).suggestedTasks.map(t=>t.id),['late','urgent','low']);
+  const result = buildRulesBasedPlan({...options,edits:{low:'09:00'},skipped:new Set(['urgent'])});
+  assert.deepEqual(result.suggestedTasks.map(t=>[t.id,t.startTime]), [['low','09:00'],['late','09:40']]);
+});
+
+test('manual edits respect breaks, past time and availability', () => {
+  const tasks = [flexible('a'),flexible('b',{startTime:'10:00',endTime:'11:00'})];
+  for (const a of ['08:30','09:25','10:15','11:45','']) {
+    assert.ok(buildRulesBasedPlan({...windowForDay,tasks,edits:{a}}).errors.a);
+  }
+  assert.ok(buildRulesBasedPlan({...windowForDay,tasks,availabilityEnd:'07:00'}).invalid);
+});
+
 test('calculateHabitStreak and penalty deduplication respect rest and pause rules', () => {
   const habit: Habit = {
     id: 'h1',

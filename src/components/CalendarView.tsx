@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { addDays, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
-import { buildGoogleCalendarUrl, detectScheduleConflicts, formatTimeDisplay, generateIcsCalendar } from '../lib/logic';
+import { parseTimeToMinutes, formatMinutesToTime, buildGoogleCalendarUrl, detectScheduleConflicts, formatTimeDisplay, generateIcsCalendar } from '../lib/logic';
 import type { Category, Goal, Task } from '../types/dayquest';
 
 interface Props {
@@ -120,6 +120,7 @@ export const CalendarView: React.FC<Props> = ({
   };
 
   const openMoveDialog = (task: Task) => {
+    if (task.locked) { window.alert('Unlock this task before moving it.'); return; }
     setMovingTask(task);
     setMoveDate(task.dueDate || anchorIso);
     setMoveTime(task.startTime || '');
@@ -127,10 +128,20 @@ export const CalendarView: React.FC<Props> = ({
 
   const handleConfirmMove = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!movingTask) return;
+    if (!movingTask || movingTask.locked) return;
+    const start = parseTimeToMinutes(moveTime);
+    const oldStart = parseTimeToMinutes(movingTask.startTime);
+    const oldEnd = parseTimeToMinutes(movingTask.endTime);
+    const duration = oldStart !== null && oldEnd !== null && oldEnd > oldStart
+      ? oldEnd - oldStart : movingTask.estimatedMinutes || 30;
+    if (start !== null && start + duration >= 1440) {
+      window.alert('Choose an earlier time so this task ends today.');
+      return;
+    }
     onUpdateTask(movingTask.id, {
       dueDate: moveDate,
       startTime: moveTime,
+      endTime: start === null ? '' : formatMinutesToTime(start + duration),
       isInbox: false,
     });
     setMovingTask(null);

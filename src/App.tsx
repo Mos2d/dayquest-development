@@ -17,6 +17,7 @@ import { TodayView } from './components/TodayView';
 import { TasksView } from './components/TasksView';
 import { CalendarView } from './components/CalendarView';
 import { GoalsView } from './components/GoalsView';
+import { DayPlanner } from './components/DayPlanner';
 import { FamilyView } from './components/FamilyView';
 import { TaskModal } from './components/TaskModal';
 import { FocusModal } from './components/FocusModal';
@@ -41,6 +42,7 @@ export default function App() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [defaultTaskDate, setDefaultTaskDate] = useState<string | undefined>(undefined);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -274,7 +276,7 @@ export default function App() {
               onPostponeTask={store.postponeTaskToTomorrow}
               onQuickAdd={() => openQuickAdd()}
               onOpenFocus={openFocusForTask}
-              onOpenAi={() => setAiOpen(true)}
+              onOpenAi={() => setPlanning(true)}
               onIncrementHabit={store.incrementHabit}
             />
           )}
@@ -375,15 +377,18 @@ export default function App() {
       {/* Persistent assistant entry point, positioned above mobile navigation. */}
       <button
         type="button"
-        aria-label="Plan my day with AI"
-        onClick={() => setAiOpen(true)}
+        aria-label="Plan my day"
+        onClick={() => setPlanning(true)}
         className="md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-teal-900/20 ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
         <Sparkles className="h-5 w-5" />
       </button>
 
       {/* Modals & drawers */}
+      {planning && <DayPlanner tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>}
       <TaskModal
+        tasks={store.tasks}
+        preferences={store.preferences}
         open={taskModalOpen}
         onClose={() => setTaskModalOpen(false)}
         editingTask={editingTask}
@@ -406,6 +411,7 @@ export default function App() {
       />
 
       <AiAssistantModal
+        onPlan={() => { setAiOpen(false); setPlanning(true); }}
         open={aiOpen}
         onClose={() => setAiOpen(false)}
         tasks={store.tasks}
