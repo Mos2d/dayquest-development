@@ -1,4 +1,5 @@
 import { DialogSheet } from './DialogSheet';
+import { ChevronDown } from 'lucide-react';
 import { Reveal } from './Reveal';
 import type { Category, HabitSettings } from '../types/dayquest';
 
@@ -35,6 +36,7 @@ export function HabitSettingsSheet({ open, draft, categories, onChange, onClose,
             <input required maxLength={30} className="dq-field" value={draft.unit} onChange={event => onChange({ unit: event.target.value })} />
           </label>
         </div>
+        <div>
         <div className="grid grid-cols-2 gap-3">
           <label className="dq-field-label">Category
             <select className="dq-field" value={draft.categoryId} onChange={event => onChange({ categoryId: event.target.value })}>
@@ -67,8 +69,12 @@ export function HabitSettingsSheet({ open, draft, categories, onChange, onClose,
             ))}
           </fieldset>
         </Reveal>
-        <details className="space-y-3">
-          <summary className="dq-field-label min-h-11 cursor-pointer content-center">Rest days, streaks &amp; Points</summary>
+        </div>
+        <details>
+          <summary className="dq-button-secondary flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm font-semibold">
+            Rest days, streaks &amp; Points <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+          </summary>
+          <div className="space-y-3 pt-3">
           <fieldset className="flex flex-wrap gap-x-3">
             <legend className="dq-field-label">Rest days</legend>
             {DAYS.map((day, index) => (
@@ -94,6 +100,7 @@ export function HabitSettingsSheet({ open, draft, categories, onChange, onClose,
           {draft.required && !draft.isPrivateReligious && <label className="dq-field-label">Points deducted if missed
             <input type="number" min={0} max={1000} className="dq-field" value={draft.missedPenaltyXp} onChange={event => onChange({ missedPenaltyXp: Number(event.target.value) })} />
           </label>}
+          </div>
         </details>
         <label className="text-sm"><input type="checkbox" checked={draft.paused} onChange={event => onChange({ paused: event.target.checked })} />Pause habit</label>
         {noScheduledDays && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Choose at least one habit day that isn’t a rest day.</p>}

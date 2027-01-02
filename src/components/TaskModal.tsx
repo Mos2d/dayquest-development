@@ -14,6 +14,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   editingTask: Task | null;
+  scheduleTask?: boolean;
   categories: Category[];
   goals: Goal[];
   defaultDate?: string;
@@ -27,6 +28,7 @@ export const TaskModal: React.FC<Props> = ({
   open,
   onClose,
   editingTask,
+  scheduleTask = false,
   categories,
   goals,
   defaultDate,
@@ -62,7 +64,7 @@ export const TaskModal: React.FC<Props> = ({
 
   const details = useRef<HTMLDetailsElement>(null);
 
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!open) return;
     if (details.current) details.current.open = false;
     if (editingTask) {
@@ -113,9 +115,9 @@ export const TaskModal: React.FC<Props> = ({
       setSubtasks([]);
     }
     setNewSubtask('');
-    setMode(editingTask?.startTime ? "Fixed time" : "Anytime");
+    setMode(editingTask?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
     setError('');
-  }, [defaultDate, defaultVisibility, editingTask, open]);
+  }, [defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
 
   // Default scoring is time-based: one Point per estimated minute.
   const numericEstimatedMinutes = typeof estimatedMinutes === 'number' ? estimatedMinutes : 0;
@@ -253,6 +255,7 @@ export const TaskModal: React.FC<Props> = ({
           </div>
 
           {!isInbox && <div>
+            {scheduleTask && <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Find an opening automatically, or choose Fixed time to enter a start time yourself.</p>}
             <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               {['Anytime','Find a time','Fixed time'].map(option =>
                 <button key={option} type="button" aria-pressed={mode === option}

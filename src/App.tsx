@@ -52,6 +52,7 @@ export default function App() {
   };
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [scheduleTask, setScheduleTask] = useState(false);
   const [defaultTaskDate, setDefaultTaskDate] = useState<string | undefined>(undefined);
   const [focusOpen, setFocusOpen] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -78,12 +79,14 @@ export default function App() {
 
   const openQuickAdd = (dateIso?: string) => {
     setEditingTask(null);
+    setScheduleTask(false);
     setDefaultTaskDate(dateIso);
     setTaskModalOpen(true);
   };
 
-  const openEditTask = (task: Task) => {
+  const openEditTask = (task: Task, schedule = false) => {
     setEditingTask(task);
+    setScheduleTask(schedule);
     setDefaultTaskDate(task.dueDate || undefined);
     setTaskModalOpen(true);
   };
@@ -294,7 +297,7 @@ export default function App() {
               onToggleTask={store.toggleTaskComplete}
               onUpdateProgress={store.updateTaskProgress}
               onEditTask={openEditTask}
-              onPostponeTask={store.postponeTaskToTomorrow}
+              onScheduleTask={task => openEditTask(task, true)}
               onQuickAdd={() => openQuickAdd()}
               onOpenTasks={() => navigateTab('tasks')}
               onOpenCalendar={day => { setCalendarStart(day ? 'day' : 'month'); setActiveTab('calendar'); }}
@@ -420,6 +423,7 @@ export default function App() {
         open={taskModalOpen}
         onClose={() => setTaskModalOpen(false)}
         editingTask={editingTask}
+        scheduleTask={scheduleTask}
         categories={store.categories}
         goals={store.goals}
         defaultDate={defaultTaskDate}

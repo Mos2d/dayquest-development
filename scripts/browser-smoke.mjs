@@ -137,9 +137,18 @@ try {
     await activate(page.getByRole('button', { name: "Today's tasks", exact: true }));
     assert.equal(await nav.getByRole('button', { name: 'Tasks', exact: true }).getAttribute('aria-current'), 'page');
     await activate(nav.getByRole('button', { name: 'Today', exact: true }));
+    const taskSection = page.getByRole('region', { name: "Today's tasks" });
+    await activate(taskSection.getByRole('button', { name: 'Schedule "Water the demo garden"' }));
+    const schedule = page.getByRole('dialog', { name: 'Edit task' });
+    await schedule.getByRole('button', { name: 'Find a time', exact: true, pressed: true }).waitFor();
+    await activate(schedule.getByRole('button', { name: 'Fixed time', exact: true }));
+    await schedule.getByLabel('Start time', { exact: true }).fill('23:30');
+    await activate(schedule.getByRole('button', { name: 'Save changes', exact: true }));
+    await schedule.waitFor({ state: 'hidden' });
+    assert.ok(await page.getByRole('region', { name: "Today's schedule" }).getByRole('button', { name: 'Water the demo garden', exact: true }).isVisible());
     await activate(page.getByRole('button', { name: 'Complete "Water the demo garden"' }));
-    await activate(page.getByRole('button', { name: /Completed \(/ }));
-    assert.ok(await page.getByRole('button', { name: 'Mark "Water the demo garden" incomplete' }).isVisible());
+    await activate(taskSection.getByRole('button', { name: /Completed \(/ }));
+    await taskSection.getByRole('button', { name: 'Mark "Water the demo garden" incomplete' }).waitFor({ state: 'visible' });
 
     const assistant = page.getByRole('button', { name: mobile ? 'Open AI assistant' : 'Assistant', exact: true });
     await activate(assistant);
@@ -155,6 +164,8 @@ try {
     const habit = page.getByRole('dialog', { name: 'Edit habit' });
     await habit.getByLabel('Habit name').fill('Demo morning routine');
     await habit.getByLabel('Daily target').fill('9');
+    await activate(habit.getByText('Rest days, streaks & Points', { exact: true }));
+    await habit.getByLabel('Grace days').waitFor({ state: 'visible' });
     await activate(habit.getByRole('button', { name: 'Save changes' }));
     await habit.waitFor({ state: 'hidden' });
     assert.ok(await page.getByRole('button', { name: 'Edit habit Demo morning routine' }).isVisible());
