@@ -9,6 +9,18 @@ export function replaceAccountData<Task, Goal, Family>(remote: AccountDataView<T
   return { tasks: [...remote.tasks], goals: [...remote.goals], family: remote.family };
 }
 
+/** Keep failed optional collections distinct from successfully loaded empty data. */
+export async function loadPersonalCollections<List, Note>(
+  lists: Promise<List[]>,
+  notes: Promise<Note[]>,
+): Promise<{ available: boolean; lists: List[]; notes: Note[] }> {
+  const [listResult, noteResult] = await Promise.allSettled([lists, notes]);
+  if (listResult.status === 'rejected' || noteResult.status === 'rejected') {
+    return { available: false, lists: [], notes: [] };
+  }
+  return { available: true, lists: listResult.value, notes: noteResult.value };
+}
+
 export function applyFamilyMembership<Profile extends { familyId?: string }, Family>(
   profile: Profile,
   familyId: string,
