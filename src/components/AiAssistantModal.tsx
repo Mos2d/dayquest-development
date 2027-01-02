@@ -4,7 +4,7 @@ import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
-import type { AiPlanResponse, AiSuggestedTask, Task, UserPreferences } from '../types/dayquest';
+import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
 interface Props {
   onPlan: () => void;
@@ -13,6 +13,7 @@ interface Props {
   tasks: Task[];
   preferences: UserPreferences;
   onApplyTasks: (tasks: AiSuggestedTask[]) => void;
+  onCreateTaskDraft: (draft: AiTaskDraft) => void;
 }
 
 const SHORTCUTS = [
@@ -31,12 +32,14 @@ export const AiAssistantModal: React.FC<Props> = ({
   tasks,
   preferences,
   onApplyTasks,
+  onCreateTaskDraft,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<AiPlanResponse | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
+  const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
 
   const today = getTodayIso();
 
@@ -55,9 +58,25 @@ export const AiAssistantModal: React.FC<Props> = ({
 
   const runRulesFallback = onPlan;
 
+  const parseTaskDraft = (text: string): AiTaskDraft | null => {
+    const normalized = text.trim();
+    const title = normalized.replace(/^(create|add|make)\s+(a\s+)?(personal\s+|shared\s+family\s+)?task\s+(to\s+)?/i, '').replace(/\s+(tomorrow|today|for\s+\d+\s+minutes?).*$/i, '').trim();
+    if (!/\b(task|todo|to)\b/i.test(normalized) || title.length < 2) return null;
+    const minutes = normalized.match(/(\d+)\s*(?:minutes?|mins?)/i)?.[1];
+    const dueDate = /tomorrow/i.test(normalized) ? new Date(Date.now() + 86400000).toISOString().slice(0, 10) : /today/i.test(normalized) ? today : undefined;
+    return { title: title.slice(0, 140), dueDate, estimatedMinutes: minutes ? Number(minutes) : 30, visibility: /family|shared/i.test(normalized) ? 'family' : 'private' };
+  };
+
   const handleAsk = async (mode: string, customPrompt?: string) => {
     const text = (customPrompt ?? prompt).trim();
     if (!text) return;
+    setConversation((prev) => [...prev, { role: 'user' as const, text }].slice(-6));
+    const draft = parseTaskDraft(text);
+    if (draft) {
+      setConversation((prev) => [...prev, { role: 'assistant' as const, text: 'I prepared a task draft. Review the fields and confirm it in the task editor.' }].slice(-6));
+      onCreateTaskDraft(draft);
+      return;
+    }
     if (!auth.currentUser) {
       setError('Sign in with Google to use Gemini AI, or use the free offline rules-based planner below.');
       setResult(null);
@@ -164,6 +183,9 @@ export const AiAssistantModal: React.FC<Props> = ({
         </div>
 
         {/* Natural language prompt input */}
+        {conversation.length > 0 && <div aria-label="Conversation" className="max-h-32 overflow-y-auto space-y-2 rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-3 text-xs">
+          {conversation.map((message, index) => <p key={index} className={message.role === 'user' ? 'text-slate-700 dark:text-slate-200' : 'text-teal-800 dark:text-teal-300'}><strong>{message.role === 'user' ? 'You' : 'Assistant'}:</strong> {message.text}</p>)}
+        </div>}
         <form
           onSubmit={(e) => {
             e.preventDefault();

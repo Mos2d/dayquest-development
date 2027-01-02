@@ -40,6 +40,10 @@ export interface PersonalNote {
 
 export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 
+export type AiPermission = 'ask' | 'automatic' | 'never';
+export type AiPermissionCategory = 'personalTasks' | 'goalsHabits' | 'listsNotes' | 'familyActivities' | 'modifyItems' | 'planDay';
+export type AiPermissions = Record<AiPermissionCategory, AiPermission>;
+
 export type GoalHorizon = 'daily' | 'weekly' | 'monthly' | 'long_term';
 
 export type BadgeRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -250,6 +254,7 @@ export interface UserPreferences {
   aiDailyLimit: number;
   aiCallsToday: number;
   aiCallsDate: string;
+  aiPermissions: AiPermissions;
 }
 
 export interface FamilyMember {
@@ -388,4 +393,11 @@ export interface AiPlanResponse {
   source: 'gemini' | 'rules';
   model?: string;
   cached?: boolean;
+}
+
+export interface AiTaskDraft {
+  title: string;
+  dueDate?: string;
+  estimatedMinutes?: number;
+  visibility?: 'private' | 'family';
 }

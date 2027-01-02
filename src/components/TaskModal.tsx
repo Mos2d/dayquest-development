@@ -5,7 +5,7 @@ import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { nextMinute } from './DayPlanner';
 import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
-import type { UserPreferences, Category, Goal, RecurrenceType, Subtask, Task, TaskPriority } from '../types/dayquest';
+import type { UserPreferences, Category, Goal, RecurrenceType, Subtask, Task, TaskPriority, AiTaskDraft } from '../types/dayquest';
 import { makeSafeId } from '../lib/firebase';
 
 interface Props {
@@ -19,6 +19,7 @@ interface Props {
   goals: Goal[];
   defaultDate?: string;
   defaultVisibility?: 'private' | 'family';
+  aiDraft?: AiTaskDraft | null;
   onSave: (data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>, editingId?: string) => void;
   onDelete?: (id: string) => void;
 }
@@ -35,6 +36,7 @@ export const TaskModal: React.FC<Props> = ({
   defaultVisibility = 'private',
   onSave,
   onDelete,
+  aiDraft,
 }) => {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('personal');
@@ -91,13 +93,13 @@ export const TaskModal: React.FC<Props> = ({
       setUnit(editingTask.unit || 'pages');
       setSubtasks(editingTask.subtasks || []);
     } else {
-      setTitle('');
+      setTitle(aiDraft?.title || '');
       setCategoryId('personal');
       setPriority('medium');
-      setDueDate(defaultDate ?? getTodayIso());
+      setDueDate(aiDraft?.dueDate ?? defaultDate ?? getTodayIso());
       setStartTime('');
       setEndTime('');
-      setEstimatedMinutes(30);
+      setEstimatedMinutes(aiDraft?.estimatedMinutes ?? 30);
       setXpValue(30);
       setXpTouched(false);
       setNotes('');
@@ -105,7 +107,7 @@ export const TaskModal: React.FC<Props> = ({
       setIsTopThree(false);
       setIsPrivateReligious(false);
       setLocked(false);
-      setVisibility(defaultVisibility);
+      setVisibility(aiDraft?.visibility ?? defaultVisibility);
       setRecurrence('none');
       setGoalId('');
       setHasTarget(false);
@@ -117,7 +119,7 @@ export const TaskModal: React.FC<Props> = ({
     setNewSubtask('');
     setMode(editingTask?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
     setError('');
-  }, [defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
+  }, [aiDraft, defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
 
   // Default scoring is time-based: one Point per estimated minute.
   const numericEstimatedMinutes = typeof estimatedMinutes === 'number' ? estimatedMinutes : 0;

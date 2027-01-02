@@ -44,6 +44,10 @@ export function createDefaultPreferences(): UserPreferences {
     aiDailyLimit: 20,
     aiCallsToday: 0,
     aiCallsDate: getTodayIso(),
+    aiPermissions: {
+      personalTasks: 'ask', goalsHabits: 'ask', listsNotes: 'ask',
+      familyActivities: 'ask', modifyItems: 'ask', planDay: 'ask',
+    },
   };
 }
 

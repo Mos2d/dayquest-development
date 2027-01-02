@@ -27,7 +27,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { PersonalView } from './components/PersonalView';
 import { UserAvatar } from './components/AvatarBadgeArt';
 import { computeLevelInfo } from './lib/logic';
-import type { NavTab, Task } from './types/dayquest';
+import type { AiTaskDraft, NavTab, Task } from './types/dayquest';
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'today', label: 'Today', icon: Sun },
@@ -61,6 +61,7 @@ export default function App() {
   const [planning, setPlanning] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [aiDraft, setAiDraft] = useState<AiTaskDraft | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const notificationTrigger = useRef<HTMLButtonElement>(null);
 
@@ -81,6 +82,7 @@ export default function App() {
   const levelInfo = computeLevelInfo(store.profile.totalXp);
 
   const openQuickAdd = (dateIso?: string) => {
+    setAiDraft(null);
     setEditingTask(null);
     setScheduleTask(false);
     setDefaultTaskDate(dateIso);
@@ -88,6 +90,7 @@ export default function App() {
   };
 
   const openEditTask = (task: Task, schedule = false) => {
+    setAiDraft(null);
     setEditingTask(task);
     setScheduleTask(schedule);
     setDefaultTaskDate(task.dueDate || undefined);
@@ -446,6 +449,7 @@ export default function App() {
         goals={store.goals}
         defaultDate={defaultTaskDate}
         defaultVisibility={store.profile.familyId ? 'family' : 'private'}
+        aiDraft={aiDraft}
         onSave={handleSaveTask}
         onDelete={store.deleteTask}
       />
@@ -467,6 +471,7 @@ export default function App() {
         tasks={store.tasks}
         preferences={store.preferences}
         onApplyTasks={store.applyAiSuggestedTasks}
+        onCreateTaskDraft={(draft) => { setAiOpen(false); setAiDraft(draft); setEditingTask(null); setScheduleTask(false); setDefaultTaskDate(draft.dueDate); setTaskModalOpen(true); }}
       />
 
       <ProfileModal
