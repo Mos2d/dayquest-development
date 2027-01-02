@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DialogSheet } from './DialogSheet';
 import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
 import { isUnsupportedAssistantAction, parseAiTaskDraft } from '../lib/aiTaskDraft';
+import { readAssistantProposal, validateAssistantBatch } from '../lib/assistantBatch';
 import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
   onClose: () => void;
   tasks: Task[];
   preferences: UserPreferences;
-  onApplyTasks: (tasks: AiSuggestedTask[]) => void;
-  onCreateTaskDraft: (draft: AiTaskDraft) => void;
+  onApplyTasks: (tasks: AiSuggestedTask[]) => string | void;
+  onReviewDrafts: (drafts: AiTaskDraft[], automatic: boolean) => string | void;
 }
 
 const SHORTCUTS = [
@@ -33,7 +34,7 @@ export const AiAssistantModal: React.FC<Props> = ({
   tasks,
   preferences,
   onApplyTasks,
-  onCreateTaskDraft,
+  onReviewDrafts,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,6 +42,15 @@ export const AiAssistantModal: React.FC<Props> = ({
   const [result, setResult] = useState<AiPlanResponse | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+  const [pending, setPending] = useState<{
+    request: string; question: string; offlineDate?: string; answers: Array<{ question: string; answer: string }>;
+  } | null>(null);
+  const [ready, setReady] = useState<{ drafts: AiTaskDraft[]; automatic: boolean } | null>(null);
+  const requestController = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!open) requestController.current?.abort();
+    return () => requestController.current?.abort();
+  }, [open]);
 
   const today = getTodayIso();
 
@@ -59,19 +69,124 @@ export const AiAssistantModal: React.FC<Props> = ({
 
   const runRulesFallback = onPlan;
 
+  const reply = (text: string) => setConversation(prev => [...prev, { role: 'assistant' as const, text }].slice(-6));
+
+  const handleDraftRequest = async (text: string, signal: AbortSignal) => {
+    const request = pending?.request ?? text;
+    const answers = pending ? [...pending.answers, { question: pending.question, answer: text }] : [];
+    const ask = (question: string, offlineDate?: string) => {
+      if (!offlineDate && answers.length >= 3) {
+        setPending(null);
+        setError('Please restate the request with the exact titles, dates, and times.');
+        return;
+      }
+      setPending({ request, question, offlineDate, answers: offlineDate ? [] : answers });
+      setPrompt('');
+      reply(question);
+    };
+    let rawDrafts: unknown;
+    let automatic = false;
+    let unsupported = '';
+    const user = auth.currentUser;
+    if (user) {
+      const response = await fetch('/api/ai/assist', {
+        method: 'POST',
+        signal,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await user.getIdToken() },
+        body: JSON.stringify({ mode: 'draft_tasks', todayDate: today, prompt: pending
+          ? JSON.stringify({ request, clarifications: answers }) : text }),
+      });
+      const data = await response.json();
+      if (signal.aborted || auth.currentUser?.uid !== user.uid) return;
+      if (!response.ok) throw new Error(data.error || 'The assistant is unavailable.');
+      const proposal = readAssistantProposal(data);
+      if (proposal.question) {
+        ask(proposal.question);
+        return;
+      }
+      rawDrafts = proposal.drafts;
+      unsupported = proposal.unsupported;
+      automatic = !pending && !unsupported;
+    } else {
+      const explicitDate = /\b\d{4}-\d{2}-\d{2}\b/;
+      const localText = pending?.offlineDate ? request.replace(pending.offlineDate, () => text) : text;
+      if (pending?.offlineDate && !/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        ask('Please enter a valid date as YYYY-MM-DD.', pending.offlineDate);
+        return;
+      }
+      const drafts: AiTaskDraft[] = [];
+      for (const part of localText.split(/\s*(?:[;\n]|\band\s+(?=(?:create|add|remind)\b))\s*/i).filter(Boolean)) {
+        const date = part.match(explicitDate)?.[0];
+        const draft = parseAiTaskDraft(date ? part.replace(new RegExp('\\s+(?:on\\s+)?' + date), '') : part, today);
+        if (!draft) {
+          setError('In demo mode, start each task with “Create a task to…” and separate requests with semicolons.');
+          return;
+        }
+        if ((/\bat\s+\d/i.test(part) && !draft.startTime)
+            || (/\bat\s+\d.*\bon\s+\S/i.test(part) && !date && !draft.dueDate)) {
+          setError('I couldn’t read the schedule. Try a time like 5 PM and a date like YYYY-MM-DD.');
+          return;
+        }
+        const dates = draft.dueDates ?? [date ?? draft.dueDate];
+        const expanded = dates.map(dueDate => ({ ...draft, dueDate, dueDates: undefined }));
+        const checked = validateAssistantBatch(expanded, today);
+        if ('question' in checked && date) {
+          ask(checked.question + ' Use YYYY-MM-DD.', pending?.offlineDate ?? date);
+          return;
+        }
+        drafts.push(...expanded);
+      }
+      rawDrafts = drafts;
+    }
+    if (unsupported && Array.isArray(rawDrafts) && !rawDrafts.length) {
+      setPending(null);
+      setError(unsupported);
+      return;
+    }
+    const checked = validateAssistantBatch(rawDrafts, today);
+    if ('question' in checked) {
+      if (user) ask(checked.question);
+      else setError(checked.question);
+      return;
+    }
+    setPending(null);
+    setPrompt('');
+    if (unsupported) reply(unsupported);
+    if (checked.pastDate || pending || unsupported) {
+      if (checked.pastDate) reply('Some dates are in the past. Check them before applying any changes.');
+      const confirmedAutomatic = Boolean(user && pending && !checked.pastDate && !unsupported
+        && preferences.aiPermissions?.personalTasks === 'automatic'
+        && checked.drafts.every(draft => draft.visibility === 'private'));
+      setReady({ drafts: checked.drafts, automatic: confirmedAutomatic });
+      return;
+    }
+    const error = onReviewDrafts(checked.drafts, automatic);
+    if (error) setError(error);
+  };
+
   const handleAsk = async (mode: string, customPrompt?: string) => {
     const text = (customPrompt ?? prompt).trim();
-    if (!text) return;
+    if (!text || loading) return;
     setConversation((prev) => [...prev, { role: 'user' as const, text }].slice(-6));
     if (mode === 'chat' && isUnsupportedAssistantAction(text)) {
       setResult(null);
       setError('The assistant only drafts new tasks. Use the relevant DayQuest screen to create lists or change existing items.');
       return;
     }
-    const draft = mode === 'chat' ? parseAiTaskDraft(text, today) : null;
-    if (draft) {
-      setConversation((prev) => [...prev, { role: 'assistant' as const, text: 'I prepared a task draft. Review the fields and confirm it in the task editor.' }].slice(-6));
-      onCreateTaskDraft(draft);
+    if (mode === 'chat') {
+      setLoading(true);
+      setError('');
+      setResult(null);
+      setReady(null);
+      const controller = new AbortController();
+      requestController.current = controller;
+      try {
+        await handleDraftRequest(text, controller.signal);
+      } catch (error) {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not reach the assistant.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
     if (!auth.currentUser) {
@@ -133,8 +248,9 @@ export const AiAssistantModal: React.FC<Props> = ({
     if (!result) return;
     const chosen = result.suggestedTasks.filter((_, i) => selectedIndices.has(i));
     if (chosen.length === 0) return;
-    onApplyTasks(chosen);
-    onClose();
+    const error = onApplyTasks(chosen);
+    if (error) setError(error);
+    else onClose();
   };
 
   return (
@@ -183,6 +299,14 @@ export const AiAssistantModal: React.FC<Props> = ({
         {conversation.length > 0 && <div aria-label="Conversation" className="max-h-32 overflow-y-auto space-y-2 rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-3 text-xs">
           {conversation.map((message, index) => <p key={index} className={message.role === 'user' ? 'text-slate-700 dark:text-slate-200' : 'text-teal-800 dark:text-teal-300'}><strong>{message.role === 'user' ? 'You' : 'Assistant'}:</strong> {message.text}</p>)}
         </div>}
+        {ready && <button type="button" className="dq-button-primary min-h-11 rounded-xl px-4" onClick={() => {
+          const error = onReviewDrafts(ready.drafts, ready.automatic);
+          if (error) setError(error);
+          else setReady(null);
+        }}>{ready.automatic ? 'Use clarification and create ' + ready.drafts.length + (ready.drafts.length === 1 ? ' task' : ' tasks') : 'Review changes'}</button>}
+        {pending && <button type="button" className="dq-button-secondary min-h-11 rounded-xl px-4" onClick={() => {
+          setPending(null); setPrompt(''); setError(''); setConversation([]);
+        }}>Start over</button>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -192,6 +316,7 @@ export const AiAssistantModal: React.FC<Props> = ({
         >
           <textarea
             rows={3}
+            maxLength={1200}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             aria-label="Ask the assistant"
@@ -213,7 +338,7 @@ export const AiAssistantModal: React.FC<Props> = ({
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              <span>{loading ? 'Planning…' : 'Ask Gemini'}</span>
+              <span>{loading ? 'Thinking…' : 'Send'}</span>
             </button>
           </div>
         </form>

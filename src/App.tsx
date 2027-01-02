@@ -28,6 +28,9 @@ import { PersonalView } from './components/PersonalView';
 import { UserAvatar } from './components/AvatarBadgeArt';
 import { computeLevelInfo } from './lib/logic';
 import type { AiTaskDraft, NavTab, Task } from './types/dayquest';
+import { DialogSheet } from './components/DialogSheet';
+import { assistantPermission, taskFromAssistantDraft, validateAssistantBatch, type NewTask } from './lib/assistantBatch';
+import { getTodayIso } from './data/seedData';
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'today', label: 'Today', icon: Sun },
@@ -61,7 +64,10 @@ export default function App() {
   const [planning, setPlanning] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [aiDraft, setAiDraft] = useState<AiTaskDraft | null>(null);
+  const [review, setReview] = useState<{
+    owner: string; index: number; drafts: AiTaskDraft[]; answers: Array<NewTask | null | undefined>;
+  } | null>(null);
+  const [reviewError, setReviewError] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const notificationTrigger = useRef<HTMLButtonElement>(null);
 
@@ -82,7 +88,6 @@ export default function App() {
   const levelInfo = computeLevelInfo(store.profile.totalXp);
 
   const openQuickAdd = (dateIso?: string) => {
-    setAiDraft(null);
     setEditingTask(null);
     setScheduleTask(false);
     setDefaultTaskDate(dateIso);
@@ -90,7 +95,6 @@ export default function App() {
   };
 
   const openEditTask = (task: Task, schedule = false) => {
-    setAiDraft(null);
     setEditingTask(task);
     setScheduleTask(schedule);
     setDefaultTaskDate(task.dueDate || undefined);
@@ -110,11 +114,49 @@ export default function App() {
   ) => {
     if (editingId) {
       store.updateTask(editingId, data);
-    } else if (aiDraft?.dueDates) {
-      for (const dueDate of aiDraft.dueDates) store.addTask({ ...data, dueDate });
     } else {
       store.addTask(data);
     }
+  };
+
+  const owner = store.profile.uid;
+  const hasFamily = Boolean(store.profile.familyId && store.family);
+  const beginReview = (drafts: AiTaskDraft[], allowAutomatic: boolean) => {
+    const permission = assistantPermission(drafts, store.preferences, hasFamily);
+    if (permission === 'blocked') return 'One or more tasks are blocked by your AI permissions or family access.';
+    setAiOpen(false);
+    if (permission === 'automatic' && allowAutomatic) {
+      store.addTasks(drafts.map(draft => taskFromAssistantDraft(draft, getTodayIso())));
+      return;
+    }
+    setReviewError('');
+    setReview({ owner, index: 0, drafts, answers: [] });
+  };
+  const activeReview = review?.owner === owner ? review : null;
+  const step = activeReview?.drafts[activeReview.index];
+  const answer = activeReview?.answers[activeReview.index];
+  const approved = activeReview?.answers.filter((entry): entry is NewTask => Boolean(entry)) ?? [];
+  const advance = (value: NewTask | null) => {
+    setReview(current => {
+      if (!current) return current;
+      const answers = [...current.answers];
+      answers[current.index] = value;
+      return { ...current, answers, index: current.index + 1 };
+    });
+  };
+  const back = () => {
+    setReviewError('');
+    setReview(current => current ? { ...current, index: Math.max(0, current.index - 1) } : null);
+  };
+  const applyReview = () => {
+    if (!activeReview || !approved.length) return;
+    const validation = validateAssistantBatch(approved, getTodayIso());
+    if ('question' in validation || assistantPermission(approved, store.preferences, hasFamily) === 'blocked') {
+      setReviewError('question' in validation ? validation.question : 'Your current AI permissions or family access block these changes.');
+      return;
+    }
+    setReview(null);
+    store.addTasks(approved);
   };
 
   return (
@@ -440,21 +482,41 @@ export default function App() {
 
       {/* Modals & drawers */}
       <DayPlanner open={planning} tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>
-      <TaskModal
+      {!step && <TaskModal
         tasks={store.tasks}
         preferences={store.preferences}
         open={taskModalOpen}
-        onClose={() => { setTaskModalOpen(false); setAiDraft(null); }}
+        onClose={() => setTaskModalOpen(false)}
         editingTask={editingTask}
         scheduleTask={scheduleTask}
         categories={store.categories}
         goals={store.goals}
         defaultDate={defaultTaskDate}
         defaultVisibility={store.profile.familyId ? 'family' : 'private'}
-        aiDraft={aiDraft}
         onSave={handleSaveTask}
         onDelete={store.deleteTask}
-      />
+      />}
+      {step && activeReview && (
+        <TaskModal key={activeReview.index} open onClose={() => setReview(null)}
+          tasks={store.tasks} preferences={store.preferences} categories={store.categories} goals={store.goals}
+          editingTask={null}
+          aiDraft={step} onSave={advance}
+          review={{ position: activeReview.index + 1, total: activeReview.drafts.length, value: answer ?? undefined, back, skip: () => advance(null) }}
+        />
+      )}
+      <DialogSheet open={Boolean(activeReview && !step)} onClose={() => setReview(null)}
+        label="Apply changes" className="max-w-lg p-5 space-y-4">
+        <h2 tabIndex={-1} data-initial-focus className="font-display text-lg font-semibold">Apply changes</h2>
+        <p className="text-sm">{approved.length ? 'Nothing has been saved yet.' : 'All changes were skipped.'}</p>
+        {reviewError && <p role="alert">{reviewError}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={back} className="dq-button-secondary min-h-11 rounded-xl px-4">Back</button>
+          <button type="button" onClick={() => setReview(null)} className="dq-button-secondary min-h-11 rounded-xl px-4">Cancel</button>
+          {approved.length > 0 && <button type="button" onClick={applyReview} className="dq-button-primary min-h-11 rounded-xl px-4">
+            Apply {approved.length} {approved.length === 1 ? 'change' : 'changes'}
+          </button>}
+        </div>
+      </DialogSheet>
 
       <FocusModal
         open={focusOpen}
@@ -472,8 +534,11 @@ export default function App() {
         onClose={() => setAiOpen(false)}
         tasks={store.tasks}
         preferences={store.preferences}
-        onApplyTasks={store.applyAiSuggestedTasks}
-        onCreateTaskDraft={(draft) => { setAiOpen(false); setAiDraft(draft); setEditingTask(null); setScheduleTask(false); setDefaultTaskDate(draft.dueDate); setTaskModalOpen(true); }}
+        onApplyTasks={(tasks) => {
+          if (store.preferences.aiPermissions?.personalTasks === 'never') return 'AI task creation is blocked in Settings.';
+          store.applyAiSuggestedTasks(tasks);
+        }}
+        onReviewDrafts={beginReview}
       />
 
       <ProfileModal

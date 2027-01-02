@@ -7,6 +7,7 @@ import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import type { UserPreferences, Category, Goal, RecurrenceType, Subtask, Task, TaskPriority, AiTaskDraft } from '../types/dayquest';
 import { makeSafeId } from '../lib/firebase';
+import type { NewTask } from '../lib/assistantBatch';
 
 interface Props {
   tasks: Task[];
@@ -20,6 +21,7 @@ interface Props {
   defaultDate?: string;
   defaultVisibility?: 'private' | 'family';
   aiDraft?: AiTaskDraft | null;
+  review?: { position: number; total: number; value?: NewTask; back: () => void; skip: () => void };
   onSave: (data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>, editingId?: string) => void;
   onDelete?: (id: string) => void;
 }
@@ -37,6 +39,7 @@ export const TaskModal: React.FC<Props> = ({
   onSave,
   onDelete,
   aiDraft,
+  review,
 }) => {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('personal');
@@ -69,29 +72,30 @@ export const TaskModal: React.FC<Props> = ({
   React.useLayoutEffect(() => {
     if (!open) return;
     if (details.current) details.current.open = false;
-    if (editingTask) {
-      setTitle(editingTask.title);
-      setCategoryId(editingTask.categoryId);
-      setPriority(editingTask.priority);
-      setDueDate(editingTask.dueDate);
-      setStartTime(editingTask.startTime || '');
-      setEndTime(editingTask.endTime || '');
-      setEstimatedMinutes(editingTask.estimatedMinutes || 30);
-      setXpValue(editingTask.xpValue);
+    const initialTask = editingTask ?? review?.value;
+    if (initialTask) {
+      setTitle(initialTask.title);
+      setCategoryId(initialTask.categoryId);
+      setPriority(initialTask.priority);
+      setDueDate(initialTask.dueDate);
+      setStartTime(initialTask.startTime || '');
+      setEndTime(initialTask.endTime || '');
+      setEstimatedMinutes(initialTask.estimatedMinutes ?? 30);
+      setXpValue(initialTask.xpValue);
       setXpTouched(true);
-      setNotes(editingTask.notes || '');
-      setIsInbox(editingTask.isInbox);
-      setIsTopThree(Boolean(editingTask.isTopThree));
-      setIsPrivateReligious(Boolean(editingTask.isPrivateReligious));
-      setLocked(Boolean(editingTask.locked));
-      setVisibility(editingTask.visibility || 'private');
-      setRecurrence(editingTask.recurrence || 'none');
-      setGoalId(editingTask.goalId || '');
-      setHasTarget(Boolean(editingTask.targetAmount));
-      setTargetAmount(editingTask.targetAmount || 10);
-      setCurrentAmount(editingTask.currentAmount || 0);
-      setUnit(editingTask.unit || 'pages');
-      setSubtasks(editingTask.subtasks || []);
+      setNotes(initialTask.notes || '');
+      setIsInbox(initialTask.isInbox);
+      setIsTopThree(Boolean(initialTask.isTopThree));
+      setIsPrivateReligious(Boolean(initialTask.isPrivateReligious));
+      setLocked(Boolean(initialTask.locked));
+      setVisibility(initialTask.visibility || 'private');
+      setRecurrence(initialTask.recurrence || 'none');
+      setGoalId(initialTask.goalId || '');
+      setHasTarget(Boolean(initialTask.targetAmount));
+      setTargetAmount(initialTask.targetAmount || 10);
+      setCurrentAmount(initialTask.currentAmount || 0);
+      setUnit(initialTask.unit || 'pages');
+      setSubtasks(initialTask.subtasks || []);
     } else {
       setTitle(aiDraft?.title || '');
       setCategoryId('personal');
@@ -117,9 +121,9 @@ export const TaskModal: React.FC<Props> = ({
       setSubtasks([]);
     }
     setNewSubtask('');
-    setMode(editingTask?.startTime || aiDraft?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
+    setMode((initialTask ? initialTask.startTime : aiDraft?.startTime) ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
     setError('');
-  }, [aiDraft, defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
+  }, [aiDraft, defaultDate, defaultVisibility, editingTask, open, review?.value, scheduleTask]);
 
   // Default scoring is time-based: one Point per estimated minute.
   const numericEstimatedMinutes = typeof estimatedMinutes === 'number' ? estimatedMinutes : 0;
@@ -194,20 +198,23 @@ export const TaskModal: React.FC<Props> = ({
         isTopThree,
         isPrivateReligious,
       },
-      editingTask?.id
+      review ? undefined : editingTask?.id
     );
-    onClose();
+    if (!review) onClose();
   };
 
   return (
-    <DialogSheet open={open} onClose={onClose} label={editingTask ? 'Edit task' : 'Add task'} className="dq-task-sheet max-w-lg">
+    <DialogSheet open={open} onClose={onClose} label={editingTask && !review ? 'Edit task' : 'Add task'} className="dq-task-sheet max-w-lg">
       <form onSubmit={handleSubmit} className="dq-task-form">
         <div className="px-5 pt-4 pb-3 sm:px-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-            {editingTask ? 'Edit task' : 'New task'}
-          </h2>
+          <div>
+            {review && <p className="text-xs text-slate-500">Change {review.position} of {review.total}</p>}
+            <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+              {editingTask && !review ? 'Edit task' : 'New task'}
+            </h2>
+          </div>
           <button
             type="button"
             aria-label="Close task dialog"
@@ -240,18 +247,7 @@ export const TaskModal: React.FC<Props> = ({
             {error && <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
 
-          {aiDraft?.dueDates ? (
-            <div>
-              <p className="dq-field-label">Scheduled dates</p>
-              <ul aria-label="Scheduled dates" className="text-sm">
-                {aiDraft.dueDates.map(date => (
-                  <li key={date}>{new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, {
-                    weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-                  })}</li>
-                ))}
-              </ul>
-            </div>
-          ) : <div className="min-w-0">
+          <div className="min-w-0">
             <div>
               <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Date
@@ -266,12 +262,10 @@ export const TaskModal: React.FC<Props> = ({
               />
             </div>
           </div>
-
-          }
           {!isInbox && <div>
             {scheduleTask && <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Find an opening automatically, or choose Fixed time to enter a start time yourself.</p>}
             <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-              {(aiDraft?.dueDates ? ['Anytime', 'Fixed time'] : ['Anytime', 'Find a time', 'Fixed time']).map(option =>
+              {['Anytime', 'Find a time', 'Fixed time'].map(option =>
                 <button key={option} type="button" aria-pressed={mode === option}
                   className="min-h-11 flex-1 rounded-lg text-xs font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
                   onClick={()=>{ setMode(option); setLocked(option === 'Fixed time'); setError(''); }}>{option}</button>)}
@@ -545,7 +539,11 @@ export const TaskModal: React.FC<Props> = ({
             ) : (
               <div />
             )}
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {review && <>
+                <button type="button" onClick={review.back} disabled={review.position === 1} className="dq-button-secondary min-h-11 rounded-xl px-3 disabled:opacity-50">Back</button>
+                <button type="button" onClick={review.skip} className="dq-button-secondary min-h-11 rounded-xl px-3">Skip</button>
+              </>}
               <button
                 type="button"
                 onClick={onClose}
@@ -557,7 +555,7 @@ export const TaskModal: React.FC<Props> = ({
                 type="submit"
                 className="dq-button-primary min-h-11 rounded-xl px-5 text-sm font-semibold text-white"
               >
-                {editingTask ? 'Save changes' : aiDraft?.dueDates ? 'Add ' + aiDraft.dueDates.length + ' tasks' : 'Add task'}
+                {review ? 'Next' : editingTask ? 'Save changes' : 'Add task'}
               </button>
             </div>
           </div>

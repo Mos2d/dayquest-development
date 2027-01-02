@@ -1,0 +1,64 @@
+import type { AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
+
+export type NewTask = Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>;
+export const MAX_ASSISTANT_TASKS = 10;
+
+export function readAssistantProposal(raw: unknown) {
+  const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  return {
+    question: typeof data.question === 'string' ? data.question.trim().slice(0, 300) : '',
+    unsupported: typeof data.unsupported === 'string' ? data.unsupported.trim().slice(0, 300) : '',
+    drafts: data.drafts,
+  };
+}
+
+export function validateAssistantBatch(raw: unknown, today: string):
+  { drafts: AiTaskDraft[]; pastDate: boolean } | { question: string } {
+  if (!Array.isArray(raw) || !raw.length) return { question: 'What task would you like to create?' };
+  if (raw.length > MAX_ASSISTANT_TASKS) return { question: 'Please request no more than 10 tasks at a time.' };
+  const drafts: AiTaskDraft[] = [];
+  for (const item of raw) {
+    const { title, dueDate, startTime, endTime, estimatedMinutes, visibility } = item ?? {};
+    if (typeof title !== 'string' || !title.trim() || title.trim().length > 140) {
+      return { question: 'What short title should I use for the task?' };
+    }
+    if (dueDate !== undefined && dueDate !== '') {
+      const parsed = typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+        ? new Date(dueDate + 'T00:00:00Z') : null;
+      if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dueDate) {
+        return { question: 'What valid date should I use for “' + title + '”?' };
+      }
+    }
+    if ([startTime, endTime].some(time => time !== undefined && time !== ''
+        && (typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)))
+        || (endTime && (!startTime || endTime <= startTime))) {
+      return { question: 'What time should I use for “' + title + '”? The end time must be after the start time.' };
+    }
+    if (estimatedMinutes !== undefined && (!Number.isInteger(estimatedMinutes) || estimatedMinutes < 0 || estimatedMinutes > 1440)) {
+      return { question: 'How many minutes should I set aside for “' + title + '” (0–1440)?' };
+    }
+    if (visibility !== undefined && visibility !== 'private' && visibility !== 'family') {
+      return { question: 'Should “' + title + '” be private or shared with family?' };
+    }
+    drafts.push({ title: title.trim(), dueDate: dueDate || undefined, startTime: startTime || undefined,
+      endTime: endTime || undefined, estimatedMinutes, visibility: visibility ?? 'private' });
+  }
+  return { drafts, pastDate: drafts.some(draft => draft.dueDate && draft.dueDate < today) };
+}
+
+export function assistantPermission(drafts: AiTaskDraft[], preferences: UserPreferences, hasFamily: boolean) {
+  const personal = drafts.some(draft => draft.visibility !== 'family');
+  const family = drafts.some(draft => draft.visibility === 'family');
+  if ((personal && preferences.aiPermissions?.personalTasks === 'never')
+      || (family && (!hasFamily || preferences.aiPermissions?.familyActivities === 'never'))) return 'blocked';
+  return !family && preferences.aiPermissions?.personalTasks === 'automatic' ? 'automatic' : 'review';
+}
+
+export function taskFromAssistantDraft(draft: AiTaskDraft, today: string): NewTask {
+  const estimatedMinutes = draft.estimatedMinutes ?? 30;
+  return {
+    title: draft.title, dueDate: draft.dueDate ?? today, startTime: draft.startTime ?? '', endTime: draft.endTime ?? '',
+    estimatedMinutes, xpValue: estimatedMinutes, categoryId: 'personal', priority: 'medium',
+    status: 'todo', subtasks: [], recurrence: 'none', visibility: draft.visibility ?? 'private', isInbox: false,
+  };
+}

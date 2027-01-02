@@ -325,7 +325,7 @@ export const ProfileModal: React.FC<Props> = ({
 
             <div className="space-y-3">
               <section className="rounded-2xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-900/10 p-4 space-y-3" aria-label="AI permissions">
-                <div><p className="font-semibold">AI permissions</p><p className="text-xs text-slate-500 mt-1">The assistant starts in review mode. Permissions never bypass your existing access.</p></div>
+                <div><p className="font-semibold">AI permissions</p><p className="text-xs text-slate-500 mt-1">Automatic creation is only for clear, private task requests interpreted by Gemini. Shared tasks and past dates always require review. Lists and edits aren’t available through the assistant yet.</p></div>
                 {([['personalTasks','Create and edit personal tasks'],['goalsHabits','Create and edit goals and habits'],['listsNotes','Manage lists and notes'],['familyActivities','Create family activities'],['modifyItems','Modify existing items'],['planDay','Plan or reschedule the day']] as [AiPermissionCategory, string][]).map(([key, label]) => (
                   <label key={key} className="flex items-center justify-between gap-3 text-xs"><span>{label}</span><select aria-label={`${label} permission`} value={preferences.aiPermissions[key]} onChange={(e) => onUpdatePreferences({ aiPermissions: { ...preferences.aiPermissions, [key]: e.target.value as AiPermission } })} className="min-h-[36px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2"><option value="ask">Always ask</option><option value="automatic">Allow automatically</option><option value="never">Never allow</option></select></label>
                 ))}

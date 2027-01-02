@@ -197,7 +197,7 @@ try {
     const draftAssistant = page.getByRole('dialog', { name: 'DayQuest Assistant' });
     const send = async text => {
       await draftAssistant.getByRole('textbox', { name: 'Ask the assistant' }).fill(text);
-      await activate(draftAssistant.getByRole('button', { name: 'Ask Gemini' }));
+      await activate(draftAssistant.getByRole('button', { name: 'Send', exact: true }));
     };
     for (const prompt of ['Create a grocery list', 'Edit my study task']) {
       await send(prompt);
@@ -205,15 +205,35 @@ try {
     }
     await send('create a study session at 5pm on wednesday, thursday, and friday');
     const draftEditor = page.getByRole('dialog', { name: 'Add task' });
-    assert.equal(await draftEditor.getByLabel('What do you need to do?').inputValue(), 'Study session');
-    assert.equal(await draftEditor.getByLabel('Start time').inputValue(), '17:00');
-    assert.match(await draftEditor.getByRole('list', { name: 'Scheduled dates' }).innerText(), /Wednesday.*\nThursday.*\nFriday/);
-    await activate(draftEditor.getByRole('button', { name: 'Add 3 tasks' }));
+    for (const [index, day] of ['06', '07', '08'].entries()) {
+      await draftEditor.getByText('Change ' + (index + 1) + ' of 3', { exact: true }).waitFor();
+      assert.equal(await draftEditor.getByLabel('What do you need to do?').inputValue(), 'Study session');
+      assert.equal(await draftEditor.getByLabel('Date', { exact: true }).inputValue(), '2027-01-' + day);
+      assert.equal(await draftEditor.getByLabel('Start time').inputValue(), '17:00');
+      await activate(draftEditor.getByRole('button', { name: 'Next', exact: true }));
+    }
+    const finalReview = page.getByRole('dialog', { name: 'Apply changes' });
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks
+      .filter(task => task.title === 'Study session').length), 0);
+    await activate(finalReview.getByRole('button', { name: 'Apply 3 changes' }));
     await draftEditor.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.filter(task => task.title === 'Study session').length === 3);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks
       .filter(task => task.title === 'Study session').map(task => [task.dueDate, task.startTime]).sort());
     assert.deepEqual(saved, ['06', '07', '08'].map(day => ['2027-01-' + day, '17:00']));
+    await activate(page.locator('.dq-fab'));
+    await send('Create a task to read on 2027-02-30; create a task to call Alex tomorrow');
+    await draftAssistant.getByText(/What valid date should I use/).waitFor();
+    await send('2027-02-28');
+    await activate(draftAssistant.getByRole('button', { name: 'Review changes' }));
+    assert.equal(await draftEditor.getByLabel('Date', { exact: true }).inputValue(), '2027-02-28');
+    await activate(draftEditor.getByRole('button', { name: 'Skip', exact: true }));
+    assert.equal(await draftEditor.getByLabel('What do you need to do?').inputValue(), 'Call Alex');
+    await activate(draftEditor.getByRole('button', { name: 'Back', exact: true }));
+    await draftEditor.getByText('Change 1 of 2', { exact: true }).waitFor();
+    await activate(draftEditor.getByRole('button', { name: 'Cancel', exact: true }));
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks
+      .some(task => task.title === 'Call Alex')), false);
     await activate(nav.getByRole('button', { name: 'Lists & notes', exact: true }));
     await page.getByLabel('New list name').fill('Demo reading list');
     await activate(page.getByRole('button', { name: 'Add list', exact: true }));
