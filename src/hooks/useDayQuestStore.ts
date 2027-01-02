@@ -34,7 +34,7 @@ import {
   computeTaskXpDelta,
   shouldApplyMissedPenalty,
 } from '../lib/logic';
-import { applyFamilyMembership, replaceAccountData } from '../lib/syncPolicy';
+import { applyFamilyMembership, loadPersonalCollections, replaceAccountData } from '../lib/syncPolicy';
 import { canLeaveFamily, canTransferOwnership } from '../lib/familyMembership';
 import {
   addDaysIso,
@@ -279,6 +279,9 @@ export function useDayQuestStore() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string>('');
+  const [personalSyncOwner, setPersonalSyncOwner] = useState<string | null>(null);
+  const personalDataAvailable = Boolean(state.profile?.isDemoUser ||
+    (state.profile && firebaseUser && personalSyncOwner === firebaseUser.uid && state.profile.uid === firebaseUser.uid));
   const [toast, setToast] = useState<{ id: string; title: string; subtitle?: string } | null>(null);
   const toastTimeout = useRef<number | null>(null);
 
@@ -323,7 +326,10 @@ export function useDayQuestStore() {
   // Firebase startup connection test & auth subscription
   useEffect(() => {
     testConnection();
+    let revision = 0;
     const unsub = onAuthStateChanged(auth, async (user) => {
+      const loadRevision = ++revision;
+      setPersonalSyncOwner(null);
       setFirebaseUser(user);
       setAuthReady(true);
       if (user) {
@@ -336,11 +342,13 @@ export function useDayQuestStore() {
           const remote = snap.exists() ? (snap.data() as Partial<UserProfile>) : {};
           // Load the complete authorized task and goal collections. A hard client-side
           // limit made older tasks disappear and look like a sync problem.
-          const [tasksSnap, goalsSnap, listsSnap, notesSnap] = await Promise.all([
+          const [tasksSnap, goalsSnap, personal] = await Promise.all([
             getDocs(query(collection(db, 'users', user.uid, 'tasks'), where('ownerId', '==', user.uid))),
             getDocs(query(collection(db, 'users', user.uid, 'goals'), where('ownerId', '==', user.uid))),
-            getDocs(query(collection(db, 'users', user.uid, 'personalLists'), where('ownerId', '==', user.uid))),
-            getDocs(query(collection(db, 'users', user.uid, 'personalNotes'), where('ownerId', '==', user.uid))),
+            loadPersonalCollections(
+              getDocs(query(collection(db, 'users', user.uid, 'personalLists'), where('ownerId', '==', user.uid))).then(snapshot => snapshot.docs),
+              getDocs(query(collection(db, 'users', user.uid, 'personalNotes'), where('ownerId', '==', user.uid))).then(snapshot => snapshot.docs),
+            ),
           ]);
             const remoteTasks: Task[] = tasksSnap.docs.map((d) => {
               const dt = d.data();
@@ -396,7 +404,7 @@ export function useDayQuestStore() {
               };
             });
 
-          const remoteLists: PersonalList[] = listsSnap.docs.map((d) => {
+          const remoteLists: PersonalList[] = personal.lists.map((d) => {
             const value = d.data();
             const entries = Array.isArray(value.entries) ? value.entries : [];
             return {
@@ -408,11 +416,12 @@ export function useDayQuestStore() {
               })), createdAt: asIsoDate(value.createdAt), updatedAt: asIsoDate(value.updatedAt),
             };
           });
-          const remoteNotes: PersonalNote[] = notesSnap.docs.map((d) => {
+          const remoteNotes: PersonalNote[] = personal.notes.map((d) => {
             const value = d.data();
             return { id: d.id, ownerId: user.uid, title: String(value.title || ''), body: String(value.body || ''), createdAt: asIsoDate(value.createdAt), updatedAt: asIsoDate(value.updatedAt) };
           });
           const cloudFamily = remote.familyId ? await loadFamilyFromCloud(remote.familyId) : null;
+          if (loadRevision !== revision) return;
           setState((prev) => ({
             ...prev,
             profile: {
@@ -428,8 +437,10 @@ export function useDayQuestStore() {
             personalLists: remoteLists,
             personalNotes: remoteNotes,
           }));
+          setPersonalSyncOwner(personal.available ? user.uid : null);
           setSyncMessage('');
         } catch (error) {
+          if (loadRevision !== revision) return;
           // Never present another account's/demo records as if they were synced.
           setState((prev) => ({
             ...prev,
@@ -442,6 +453,8 @@ export function useDayQuestStore() {
             },
             tasks: [],
             goals: [],
+            personalLists: [],
+            personalNotes: [],
             family: null,
           }));
           setSyncMessage('Cloud data could not be loaded. Local data is hidden until sync recovers.');
@@ -452,6 +465,8 @@ export function useDayQuestStore() {
           profile: null,
           tasks: [],
           goals: [],
+          personalLists: [],
+          personalNotes: [],
           habits: [],
           focusSessions: [],
           xpTransactions: [],
@@ -459,7 +474,7 @@ export function useDayQuestStore() {
         }));
       }
     });
-    return unsub;
+    return () => { revision++; unsub(); };
   }, []);
 
   // Push a notification (in-app + optional free browser Notification API)
@@ -1947,6 +1962,7 @@ export function useDayQuestStore() {
     firebaseUser,
     authReady,
     syncMessage,
+    personalDataAvailable,
     toast,
     hasDemoData,
     unreadNotifications,

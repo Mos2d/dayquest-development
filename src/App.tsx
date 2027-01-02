@@ -137,6 +137,7 @@ export default function App() {
     const permission = request.kind === 'create_list' ? 'listsNotes' : 'modifyItems';
     if (store.preferences.aiPermissions?.[permission] === 'never') return 'That action is blocked by your AI permissions.';
     if (request.kind === 'create_list') {
+      if (!store.personalDataAvailable) return 'Lists & notes couldn’t sync. Reload DayQuest before creating a list.';
       if (request.title.trim().length > 100) return 'Use a list name of 100 characters or fewer.';
       setManagement({ owner, kind: request.kind, title: request.title.trim() });
     } else {
@@ -459,7 +460,7 @@ export default function App() {
               onUpdateProfile={store.updateProfile}
             />
           )}
-          {activeTab === 'personal' && (
+          {activeTab === 'personal' && (store.personalDataAvailable ? (
             <PersonalView
               lists={store.personalLists}
               notes={store.personalNotes}
@@ -473,7 +474,12 @@ export default function App() {
               onUpdateNote={store.updatePersonalNote}
               onDeleteNote={store.deletePersonalNote}
             />
-          )}
+          ) : (
+            <section className="dq-card space-y-3 p-4" aria-label="Lists & notes unavailable">
+              <p role="status">Lists &amp; notes couldn’t sync. Reload to try again.</p>
+              <button type="button" className="dq-button-secondary min-h-11 rounded-xl px-4" onClick={() => window.location.reload()}>Reload DayQuest</button>
+            </section>
+          ))}
         </main>
       </div>
 
@@ -544,6 +550,10 @@ export default function App() {
         {activeManagement?.kind === 'create_list' && (
           <form className="space-y-4" onSubmit={event => {
             event.preventDefault();
+            if (!store.personalDataAvailable) {
+              setManagementError('Lists & notes couldn’t sync. Reload DayQuest before creating a list.');
+              return;
+            }
             if (store.preferences.aiPermissions?.listsNotes === 'never') {
               setManagementError('List creation is blocked by your AI permissions.');
               return;
