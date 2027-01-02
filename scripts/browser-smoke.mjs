@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const fixture = JSON.parse(await readFile('launch-assets/demo-data.json', 'utf8'));
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const address = server.httpServer.address();
+const origin = `http://127.0.0.1:${address.port}`;
+let browser;
+
+try {
+  browser = await chromium.launch();
+  for (const [width, theme, reducedMotion] of [
+    [320, 'light', 'reduce'], [390, 'dark', 'no-preference'],
+    [768, 'light', 'no-preference'], [1280, 'dark', 'reduce'],
+  ]) {
+    const mobile = width < 768;
+    const context = await browser.newContext({
+      viewport: { width, height: 800 },
+      colorScheme: theme,
+      reducedMotion,
+      hasTouch: mobile,
+      serviceWorkers: 'block',
+    });
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await context.addInitScript(({ state, theme }) => {
+      localStorage.setItem('dayquest_state_v1', JSON.stringify({
+        ...state, preferences: { ...state.preferences, theme },
+      }));
+    }, { state: fixture, theme });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(origin);
+    const nav = page.getByRole('navigation', { name: mobile ? 'Mobile navigation' : 'Main navigation' });
+    const activate = locator => mobile ? locator.tap() : locator.click();
+    assert.equal(await page.locator('html').evaluate(el => el.classList.contains('dark')), theme === 'dark');
+
+    for (const name of ['Tasks', 'Calendar', 'Goals', 'Family', 'Today']) {
+      await activate(nav.getByRole('button', { name, exact: true }));
+      assert.equal(await nav.getByRole('button', { name, exact: true }).getAttribute('aria-current'), 'page');
+      if (name === 'Calendar') {
+        await activate(page.getByRole('button', { name: /^month$/i }));
+        const date = page.getByRole('button', { name: /, \d+ tasks?$/ }).first();
+        assert.ok(await date.isVisible());
+        assert.ok(await date.locator('..').evaluate(grid => grid.scrollWidth <= grid.clientWidth), `Month grid overflows at ${width}px`);
+        await activate(date);
+      }
+      assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), `${name} overflows at ${width}px`);
+    }
+
+    const add = page.getByRole('button', { name: 'Add task', exact: true });
+    await activate(add);
+    const editor = page.getByRole('dialog', { name: 'Add task' });
+    const title = editor.getByLabel('What do you need to do?');
+    assert.ok(await title.evaluate(el => el === el.ownerDocument.activeElement));
+    assert.equal(await editor.getByLabel('Priority').isVisible(), false);
+    await activate(editor.getByText(/Task details/));
+    assert.ok(await editor.getByLabel('Priority').isVisible());
+    await title.fill('Water the demo garden');
+    await activate(editor.getByRole('button', { name: 'Add task', exact: true }));
+    await editor.waitFor({ state: 'hidden' });
+    assert.ok(await add.evaluate(el => el === el.ownerDocument.activeElement));
+    await activate(page.getByRole('button', { name: 'Complete "Water the demo garden"' }));
+    await activate(page.getByRole('button', { name: /Completed \(/ }));
+    assert.ok(await page.getByRole('button', { name: 'Mark "Water the demo garden" incomplete' }).isVisible());
+
+    const assistant = page.getByRole('button', { name: mobile ? 'Open AI assistant' : 'Assistant', exact: true });
+    await activate(assistant);
+    const dialog = page.getByRole('dialog', { name: 'DayQuest Assistant' });
+    assert.ok(await dialog.evaluate(el => el.contains(el.ownerDocument.activeElement)));
+    const duration = await dialog.evaluate(el => Math.max(...getComputedStyle(el).transitionDuration.split(',').map(value => parseFloat(value))));
+    assert.equal(duration > 0.01, reducedMotion === 'no-preference');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.ok(await assistant.evaluate(el => el === el.ownerDocument.activeElement));
+    await context.close();
+    console.log(`Browser smoke passed: ${width}px, ${theme}, motion: ${reducedMotion}`);
+  }
+} finally {
+  await browser?.close();
+  await new Promise((resolve, reject) => server.httpServer.close(error => error ? reject(error) : resolve()));
+}

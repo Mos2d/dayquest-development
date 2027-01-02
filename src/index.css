@@ -9,17 +9,26 @@
 
 :root {
   --dq-ink: #17252b;
-  --dq-muted: #65757b;
+  --dq-muted: #50636a;
   --dq-canvas: #f4f8f7;
   --dq-surface: #ffffff;
   --dq-line: #dce8e5;
-  --dq-brand: #087f78;
+  --dq-brand: #08746d;
   --dq-brand-strong: #05635e;
   --dq-brand-soft: #e4f5f1;
   --dq-accent: #f3b74c;
   --dq-radius-card: 1.25rem;
   --dq-shadow-card: 0 10px 30px rgba(24, 73, 69, 0.07);
   --dq-shadow-float: 0 18px 50px rgba(20, 55, 53, 0.16);
+}
+
+.dark {
+  color-scheme: dark;
+  --dq-ink: #eff6f5;
+  --dq-muted: #aebdbf;
+  --dq-surface: #161b22;
+  --dq-line: #33424b;
+  --dq-brand-soft: #173039;
 }
 
 @layer base {
@@ -124,6 +133,8 @@
 
   .dq-button-secondary { border-color: #b9ddd6; background: var(--dq-brand-soft); color: #075e59; }
   .dq-button-secondary:hover { background: #d5eee8; }
+  .dark .dq-button-secondary { background: var(--dq-brand-soft); color: #a6eee1; border-color: #375b5d; }
+  .dark .dq-button-secondary:hover { background: #214650; }
 
   .dq-icon-button { min-width: 2.75rem; min-height: 2.75rem; }
 
@@ -190,6 +201,98 @@
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+/* Shared interaction defaults, including native controls and modal top-layer behavior. */
+.dq-shell :where(main h1) {
+  font-size: clamp(1.625rem, 1.35rem + 1.1vw, 2.25rem);
+  line-height: 1.18;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.dq-shell :where(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #08746d;
+  outline-offset: 3px;
+}
+
+.dark .dq-shell :where(button, input, select, textarea, summary):focus-visible {
+  outline-color: #6bd9c9;
+}
+
+.dq-shell :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.dq-shell :where(form, .dq-dialog) :where(input.border:not([type="checkbox"], [type="radio"]), select.border, textarea.border) {
+  border-color: var(--dq-line);
+  background-color: color-mix(in srgb, var(--dq-surface), var(--dq-muted) 4%);
+}
+.dq-shell input[type="checkbox"] { accent-color: var(--dq-brand); flex-shrink: 0; }
+.dq-shell :where(select) { cursor: pointer; }
+.dq-shell :where(label):has(> input[type="checkbox"]) { min-height: 2.75rem; }
+.dq-shell :where(button[role="tab"], button[aria-pressed]) { touch-action: manipulation; }
+.dq-shell [role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px var(--dq-brand); }
+.dq-shell :where(summary svg) { transition: rotate 160ms ease; }
+.dq-shell details[open] > summary > svg { rotate: 180deg; }
+.dq-shell :where(summary) { list-style-position: inside; }
+
+.dq-field-label { display: block; font-size: .875rem; font-weight: 600; color: var(--dq-muted); }
+.dq-field {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--dq-line);
+  border-radius: .75rem;
+  color: var(--dq-ink);
+  background: var(--dq-surface);
+}
+.dq-field-label .dq-field { margin-top: .25rem; font-weight: 400; }
+.dq-priority { color: #9b480d; font-size: .8125rem; font-weight: 650; text-transform: capitalize; }
+.dark .dq-priority { color: #ffc27c; }
+
+.dq-reminders {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 150ms ease, transform 150ms ease, visibility 150ms;
+}
+.dq-reminders[data-open="true"] { visibility: visible; opacity: 1; transform: none; }
+
+.dq-dialog {
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 2rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1rem 5rem;
+  border: 1px solid var(--dq-line);
+  border-radius: 1.5rem;
+  background: var(--dq-surface);
+  color: var(--dq-ink);
+  box-shadow: var(--dq-shadow-float);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 160ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+
+.dq-dialog[open] { opacity: 1; transform: none; }
+.dq-dialog::backdrop { background: rgb(10 22 25 / .54); transition: background-color 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+.dq-dialog:not([open])::backdrop { background: transparent; }
+html:has(.dq-dialog[open]) { overflow: hidden; }
+
+@starting-style {
+  .dq-dialog[open] { opacity: 0; transform: translateY(10px); }
+  .dq-dialog[open]::backdrop { background: transparent; }
+}
+
+@media (max-width: 639px) {
+  .dq-dialog { margin: auto auto 0; width: 100%; max-height: 94dvh; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  .dq-shell :where(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 1rem; }
+}
+
+.reduce-motion .dq-dialog::backdrop { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dq-dialog::backdrop { transition: none; }
 }
 
 /* Clean scrollbars */

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { DialogSheet } from './DialogSheet';
 import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { nextMinute } from './DayPlanner';
 import { buildRulesBasedPlan, suggestTaskXp } from '../lib/logic';
@@ -58,8 +59,11 @@ export const TaskModal: React.FC<Props> = ({
   const [newSubtask, setNewSubtask] = useState('');
   const [error, setError] = useState('');
 
+  const details = useRef<HTMLDetailsElement>(null);
+
   useEffect(() => {
     if (!open) return;
+    if (details.current) details.current.open = false;
     if (editingTask) {
       setTitle(editingTask.title);
       setCategoryId(editingTask.categoryId);
@@ -129,21 +133,6 @@ export const TaskModal: React.FC<Props> = ({
     }
   }, [suggestion.xp, xpTouched, open, editingTask]);
 
-  React.useLayoutEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    const previousRootOverflow = root.style.overflow;
-    const previousOverflow = document.body.style.overflow;
-    root.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    return () => {
-      root.style.overflow = previousRootOverflow;
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open]);
-
-  if (!open) return null;
-
   const handleAddSubtask = () => {
     const trimmed = newSubtask.trim();
     if (!trimmed) return;
@@ -206,14 +195,7 @@ export const TaskModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="dq-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none">
-      <div
-        role="dialog"
-        onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
-        aria-modal="true"
-        aria-label={editingTask ? 'Edit task' : 'Add task'}
-        className="dq-sheet w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-xl"
-      >
+    <DialogSheet open={open} onClose={onClose} label={editingTask ? 'Edit task' : 'Add task'} className="max-w-lg p-5 sm:p-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -231,13 +213,13 @@ export const TaskModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label htmlFor="task-title" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+            <label htmlFor="task-title" className="dq-field-label mb-1">
               What do you need to do?
             </label>
             <input
               id="task-title"
               type="text"
-              autoFocus
+              data-initial-focus
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -250,7 +232,7 @@ export const TaskModal: React.FC<Props> = ({
             {error && <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
             <div>
               <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Date
@@ -263,22 +245,6 @@ export const TaskModal: React.FC<Props> = ({
                 onChange={(e) => setDueDate(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
               />
-            </div>
-            <div>
-              <label htmlFor="task-priority" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Priority
-              </label>
-              <select
-                id="task-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
             </div>
           </div>
 
@@ -327,12 +293,20 @@ export const TaskModal: React.FC<Props> = ({
               </div>
             )}
           </>}
-          <details className="group space-y-4">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-xl bg-teal-50 px-4 text-sm font-medium text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
-              {'Duration, notes & more'} · {visibility === 'family' ? 'Family' : 'Private'}
-              <ChevronDown className="size-4 group-open:rotate-180" />
+          <details ref={details} className="group space-y-4">
+            <summary className="dq-button-secondary flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-4 text-sm font-semibold">
+              Task details · {visibility === 'family' ? 'Family' : 'Private'}
+              <ChevronDown className="size-4" aria-hidden="true" />
             </summary>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <label className="dq-field-label">Priority
+              <select className="dq-field" value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </label>
             <div>
               <label htmlFor="task-category" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Category
@@ -574,14 +548,13 @@ export const TaskModal: React.FC<Props> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-5 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+                className="dq-button-primary min-h-11 rounded-xl px-5 text-sm font-semibold text-white"
               >
                 {editingTask ? 'Save changes' : 'Add task'}
               </button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

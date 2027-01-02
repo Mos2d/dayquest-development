@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useMemo, useState } from 'react';
 import {
   CalendarClock,
@@ -13,7 +14,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { calculateHabitStreak, computeLevelInfo, formatTimeDisplay } from '../lib/logic';
+import { calculateHabitStreak, formatTimeDisplay } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import { readOrder, sortAnytime } from '../lib/taskOrder';
 import type { Category, Habit, Task, UserProfile, XpTransaction } from '../types/dayquest';
@@ -110,8 +111,6 @@ export const TodayView: React.FC<Props> = ({
     [today, xpTransactions]
   );
 
-  const levelInfo = computeLevelInfo(profile.totalXp);
-
   const [temporary, setTemporary] = useState(false);
   const reorderTask = (id: string, target: number) => {
     const ids = unscheduledToday.map(t => t.id);
@@ -164,7 +163,7 @@ export const TodayView: React.FC<Props> = ({
             type="button"
             aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
             onClick={() => onToggleTask(task.id)}
-            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+            className={`dq-icon-button flex shrink-0 items-center justify-center rounded-lg border transition-colors ${
               done
                 ? 'border-teal-700 bg-teal-700 text-white'
                 : 'border-slate-300 dark:border-slate-600 hover:border-teal-600'
@@ -178,40 +177,13 @@ export const TodayView: React.FC<Props> = ({
             onClick={() => onEditTask(task)}
             className="flex-1 min-w-0 text-left"
           >
-            <p className={`text-sm font-medium wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+            <p className={`text-base font-semibold wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
               {task.title}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-              <span className="capitalize">{task.priority}</span>
-              {task.startTime && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums font-mono text-[11px]">
-                    {formatTimeDisplay(task.startTime)}
-                    {task.endTime ? `–${formatTimeDisplay(task.endTime)}` : ''}
-                  </span>
-                </span>
-              )}
-              {task.estimatedMinutes > 0 && !task.startTime && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{task.estimatedMinutes} min</span>
-                </span>
-              )}
-              {task.xpValue > 0 && !task.isPrivateReligious && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums text-amber-700 dark:text-amber-400 font-medium">
-                    {task.xpValue} Points
-                  </span>
-                </span>
-              )}
-              {task.isPrivateReligious && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true">·</span>
-                  <span>Private</span>
-                </span>
-              )}
+              {(task.priority === 'urgent' || task.priority === 'high') && <span className="dq-priority">{task.priority} priority</span>}
+              {task.startTime ? <span className="tabular-nums">{formatTimeDisplay(task.startTime)}{task.endTime && ` – ${formatTimeDisplay(task.endTime)}`}</span>
+                : !hasProgress && task.estimatedMinutes > 0 && <span>{task.estimatedMinutes} min</span>}
             </div>
           </button>
 
@@ -251,14 +223,14 @@ export const TodayView: React.FC<Props> = ({
 
         {/* Inline partial completion bar & steppers */}
         {hasProgress && !done && (
-          <div className="pl-9 flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
                 className="h-full rounded-full bg-teal-600 transition-all duration-200"
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+            <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300 wrap-anywhere">
               {task.currentAmount || 0}/{task.targetAmount} {task.unit || ''}
             </span>
             <div className="flex items-center gap-1">
@@ -296,7 +268,7 @@ export const TodayView: React.FC<Props> = ({
               {greeting}, {profile.displayName}
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-              {completedToday.length} of {todayTasks.length} completed today · Level {levelInfo.level} · {xpEarnedToday} Points earned
+              {completedToday.length} of {todayTasks.length} tasks complete
             </p>
           </div>
 
@@ -393,12 +365,7 @@ export const TodayView: React.FC<Props> = ({
                         <p className="text-sm font-medium truncate text-slate-900 dark:text-slate-100">
                           {task.title}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {cat?.name || 'General'}
-                          {' · ' + task.priority}
-                          {task.xpValue > 0 && !task.isPrivateReligious ? ` · ${task.xpValue} Points` : ''}
-                          {task.isPrivateReligious ? ' · Private' : ''}
-                        </p>
+                        {task.priority === 'urgent' && <span className="dq-priority">Urgent</span>}
                       </button>
 
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -572,14 +539,7 @@ export const TodayView: React.FC<Props> = ({
       </div>
 
       {/* Optional Daily Review Modal */}
-      {showReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Daily review"
-            className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl space-y-5"
-          >
+      <DialogSheet open={showReview} onClose={() => setShowReview(false)} label="Daily review" className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100">
                 Daily review
@@ -655,9 +615,7 @@ export const TodayView: React.FC<Props> = ({
                 Done
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </DialogSheet>
     </div>
   );
 };

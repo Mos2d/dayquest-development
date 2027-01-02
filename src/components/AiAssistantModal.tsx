@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DialogSheet } from './DialogSheet';
 import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
@@ -36,8 +37,6 @@ export const AiAssistantModal: React.FC<Props> = ({
   const [error, setError] = useState('');
   const [result, setResult] = useState<AiPlanResponse | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
-
-  if (!open) return null;
 
   const today = getTodayIso();
 
@@ -123,13 +122,7 @@ export const AiAssistantModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="dq-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="DayQuest Assistant"
-        className="dq-sheet w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-5 sm:p-6 shadow-2xl space-y-4"
-      >
+    <DialogSheet open={open} onClose={onClose} label="DayQuest Assistant" className="max-w-xl p-5 sm:p-6 space-y-4">
         <div className="mx-auto h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -144,6 +137,7 @@ export const AiAssistantModal: React.FC<Props> = ({
           <button
             type="button"
             aria-label="Close assistant"
+            data-initial-focus
             onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
@@ -181,7 +175,8 @@ export const AiAssistantModal: React.FC<Props> = ({
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder='Try: "I have a biology exam Friday, want to memorize 2 pages of Quran, buy groceries, and relax in the evening."'
+            aria-label="Ask the assistant"
+            placeholder="What would you like help with?"
             className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -224,10 +219,7 @@ export const AiAssistantModal: React.FC<Props> = ({
         {/* Editable preview of proposed plan */}
         {result && (
           <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 p-4">
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span>{result.source === 'gemini' ? `Gemini (${result.model || 'Flash-Lite'})` : 'Built-in rules-based planner'}</span>
-              {result.cached && <span>Cached response</span>}
-            </div>
+            <h3 className="dq-field-label">Suggestions</h3>
             <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">{result.summary}</p>
 
             {result.conflicts.length > 0 && (
@@ -280,7 +272,6 @@ export const AiAssistantModal: React.FC<Props> = ({
             )}
           </div>
         )}
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, Plus, ShieldCheck, Trash2, Trophy, Users, X } from 'lucide-react';
 import { UserAvatar } from './AvatarBadgeArt';
@@ -220,13 +221,13 @@ export const FamilyView: React.FC<Props> = ({
   return (
     <div className="space-y-5 animate-dq-fade-up">
       {/* Header with members & invite code */}
-      <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="dq-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
             {family.name}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {family.members.length} members · Personal tasks remain private
+            {family.members.length} {family.members.length === 1 ? 'member' : 'members'}
           </p>
           <div className="mt-3 flex items-center -space-x-2">
             {family.members.map((m) => (
@@ -249,7 +250,7 @@ export const FamilyView: React.FC<Props> = ({
             className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 text-xs font-mono font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             {copiedCode ? <Check className="h-3.5 w-3.5 text-teal-600" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copiedCode ? 'Copied code' : `Invite: ${family.inviteCode}`}</span>
+            <span aria-live="polite">{copiedCode ? 'Invite code copied' : 'Copy invite code'}</span>
           </button>
           <button
             type="button"
@@ -262,10 +263,10 @@ export const FamilyView: React.FC<Props> = ({
         </div>
       </div>
 
-      <section aria-label="Family membership" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 space-y-3">
+      <details className="dq-card p-4 space-y-3">
+        <summary className="min-h-10 cursor-pointer content-center text-sm font-semibold">Manage membership</summary>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">Family membership</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">Personal tasks and Points stay with your account.</p>
           </div>
           <button type="button" onClick={handleLeaveFamily} className="min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
@@ -294,7 +295,7 @@ export const FamilyView: React.FC<Props> = ({
           </div>
         )}
         {familyActionError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{familyActionError}</p>}
-      </section>
+      </details>
 
       {/* Tabs */}
       <div role="tablist" aria-label="Family sections" className="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 overflow-x-auto max-w-full">
@@ -619,9 +620,7 @@ export const FamilyView: React.FC<Props> = ({
       )}
 
       {/* New challenge modal */}
-      {showChallengeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div role="dialog" aria-modal="true" aria-label="New family challenge" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl">
+      <DialogSheet open={showChallengeModal} onClose={() => setShowChallengeModal(false)} label="New family challenge" className="max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-semibold">Launch challenge</h2>
               <button type="button" aria-label="Close" onClick={() => setShowChallengeModal(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -652,9 +651,7 @@ export const FamilyView: React.FC<Props> = ({
                 <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">Launch</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DialogSheet>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -46,6 +46,12 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notificationTrigger = useRef<HTMLButtonElement>(null);
+
+  const closeNotifications = () => {
+    setNotifOpen(false);
+    notificationTrigger.current?.focus();
+  };
 
   if (!store.profile) {
     return (
@@ -185,12 +191,14 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 relative">
+          <div className="flex items-center gap-1.5 relative" onKeyDown={(event) => {
+            if (event.key === 'Escape' && notifOpen) closeNotifications();
+          }}>
             <button
               type="button"
               aria-label="Open AI assistant"
               onClick={() => setAiOpen(true)}
-              className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30"
+              className="dq-icon-button dq-button-secondary md:hidden flex items-center justify-center rounded-xl"
             >
               <Sparkles className="h-5 w-5" />
             </button>
@@ -205,6 +213,9 @@ export default function App() {
             <button
               type="button"
               aria-label="Notifications"
+              ref={notificationTrigger}
+              aria-expanded={notifOpen}
+              aria-controls="notification-panel"
               onClick={() => {
                 setNotifOpen((v) => !v);
                 if (!notifOpen) store.markAllNotificationsRead();
@@ -231,11 +242,10 @@ export default function App() {
             </button>
 
             {/* Notifications popover */}
-            {notifOpen && (
-              <div className="dq-popover absolute right-0 top-12 w-80 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
+              <div id="notification-panel" inert={!notifOpen} data-open={notifOpen} className="dq-reminders absolute right-0 top-12 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-4 shadow-xl z-40">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                   <span className="font-display text-sm font-semibold">Reminders</span>
-                  <button type="button" onClick={() => setNotifOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">
+                  <button type="button" onClick={closeNotifications} className="min-h-11 px-2 text-sm text-slate-600 hover:text-slate-800 dark:text-slate-300">
                     Close
                   </button>
                 </div>
@@ -252,7 +262,6 @@ export default function App() {
                   </ul>
                 )}
               </div>
-            )}
           </div>
         </header>
 
@@ -375,14 +384,14 @@ export default function App() {
       </nav>
 
       {/* Persistent assistant entry point, positioned above mobile navigation. */}
-      <button
+      {activeTab !== 'today' && <button
         type="button"
         aria-label="Plan my day"
         onClick={() => setPlanning(true)}
         className="dq-fab md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
         <Sparkles className="h-5 w-5" />
-      </button>
+      </button>}
 
       {/* Modals & drawers */}
       {planning && <DayPlanner tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>}

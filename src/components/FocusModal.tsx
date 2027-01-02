@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { FOCUS_PRESETS } from '../lib/constants';
@@ -87,8 +88,6 @@ export const FocusModal: React.FC<Props> = ({
     [sessions]
   );
 
-  if (!open) return null;
-
   const mins = Math.floor(remainingSeconds / 60);
   const secs = remainingSeconds % 60;
   const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -146,13 +145,7 @@ export const FocusModal: React.FC<Props> = ({
   const activeTasks = tasks.filter((t) => t.status !== 'done' && t.status !== 'archived');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Focus timer"
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-2xl space-y-5"
-      >
+    <DialogSheet open={open} onClose={onClose} label="Focus timer" className="max-w-lg p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -174,6 +167,7 @@ export const FocusModal: React.FC<Props> = ({
             <button
               type="button"
               aria-label="Close focus timer"
+            data-initial-focus
               onClick={onClose}
               className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
@@ -354,7 +348,6 @@ export const FocusModal: React.FC<Props> = ({
             </ul>
           </div>
         )}
-      </div>
-    </div>
+    </DialogSheet>
   );
 };

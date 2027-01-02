@@ -1,3 +1,4 @@
+import { DialogSheet } from './DialogSheet';
 import React, { useMemo, useState } from 'react';
 import { Check, Edit3, Minus, Pause, Play, Plus, Trash2, X } from 'lucide-react';
 import { calculateHabitStreak } from '../lib/logic';
@@ -405,9 +406,7 @@ export const GoalsView: React.FC<Props> = ({
       )}
 
       {/* Goal creation modal */}
-      {showGoalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div role="dialog" aria-modal="true" aria-label="New goal" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl">
+      <DialogSheet open={showGoalModal} onClose={() => setShowGoalModal(false)} label={editingGoal ? 'Edit goal' : 'New goal'} className="max-w-md p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-semibold">{editingGoal ? 'Edit personal goal' : 'New personal goal'}</h2>
               <button type="button" aria-label="Close" onClick={() => setShowGoalModal(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -418,12 +417,17 @@ export const GoalsView: React.FC<Props> = ({
               <input
                 type="text"
                 required
+                data-initial-focus
+                aria-label="Goal name"
                 value={gTitle}
                 onChange={(e) => setGTitle(e.target.value)}
                 placeholder="e.g., Read 300 pages, Complete course"
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm"
               />
+              <details className="space-y-3">
+                <summary className="dq-field-label min-h-10 cursor-pointer content-center">Description, category & timeframe</summary>
               <textarea
+                aria-label="Goal description"
                 rows={2}
                 value={gDesc}
                 onChange={(e) => setGDesc(e.target.value)}
@@ -431,16 +435,17 @@ export const GoalsView: React.FC<Props> = ({
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
               />
               <div className="grid grid-cols-2 gap-3">
-                <select value={gCat} onChange={(e) => setGCat(e.target.value)} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
+                <select aria-label="Goal category" value={gCat} onChange={(e) => setGCat(e.target.value)} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
-                <select value={gHorizon} onChange={(e) => setGHorizon(e.target.value as GoalHorizon)} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
+                <select aria-label="Goal timeframe" value={gHorizon} onChange={(e) => setGHorizon(e.target.value as GoalHorizon)} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="long_term">Long-term</option>
                 </select>
               </div>
+              </details>
               <div className="grid grid-cols-3 gap-2">
                 <input type="number" min={1} value={gTarget} onChange={(e) => setGTarget(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Target amount" placeholder="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
                 <input type="text" value={gUnit} onChange={(e) => setGUnit(e.target.value)} aria-label="Unit" placeholder="Unit (e.g. pages)" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
@@ -456,14 +461,10 @@ export const GoalsView: React.FC<Props> = ({
                 <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">{editingGoal ? 'Update goal' : 'Save goal'}</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DialogSheet>
 
       {/* Habit creation modal */}
-      {showHabitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div role="dialog" aria-modal="true" aria-label="New habit" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] p-6 shadow-xl">
+      <DialogSheet open={showHabitModal} onClose={() => setShowHabitModal(false)} label="New habit" className="max-w-md p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-semibold">New recurring habit</h2>
               <button type="button" aria-label="Close" onClick={() => setShowHabitModal(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -474,20 +475,26 @@ export const GoalsView: React.FC<Props> = ({
               <input
                 type="text"
                 required
+                data-initial-focus
+                aria-label="Habit name"
                 value={hTitle}
                 onChange={(e) => setHTitle(e.target.value)}
                 placeholder="e.g., Daily reading, Morning walk"
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm"
               />
-              <select value={hCat} onChange={(e) => setHCat(e.target.value)} className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
+              <select aria-label="Habit category" value={hCat} onChange={(e) => setHCat(e.target.value)} className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <div className="grid grid-cols-3 gap-2">
                 <input type="number" min={1} value={hTarget} onChange={(e) => setHTarget(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Daily target" placeholder="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
                 <input type="text" value={hUnit} onChange={(e) => setHUnit(e.target.value)} aria-label="Unit" placeholder="Unit (e.g. sessions)" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
-                <input type="number" min={0} max={7} value={hGrace} onChange={(e) => setHGrace(Number(e.target.value))} aria-label="Grace days" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
               </div>
-              <p className="text-[11px] text-slate-500">Fields above: Daily target · Unit · Grace days before streak breaks</p>
+              <details className="space-y-3">
+                <summary className="dq-field-label min-h-10 cursor-pointer content-center">Streak rules & Points</summary>
+                <label className="dq-field-label">Grace days before streak breaks
+                <input type="number" min={0} max={7} value={hGrace} onChange={(e) => setHGrace(Number(e.target.value))} aria-label="Grace days" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
+                </label>
+
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs text-slate-600 dark:text-slate-400">
                   Points reward
@@ -506,14 +513,13 @@ export const GoalsView: React.FC<Props> = ({
                 <input type="checkbox" checked={hReligious} onChange={(e) => setHReligious(e.target.checked)} className="h-4 w-4 accent-teal-700" />
                 <span>Only me habit (no Points or penalties)</span>
               </label>
+              </details>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowHabitModal(false)} className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-sm">Cancel</button>
                 <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">Save habit</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </DialogSheet>
     </div>
   );
 };
