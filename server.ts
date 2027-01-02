@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
 import { assistantCapabilities, assistantEntities, assistantOperations } from './src/lib/assistantIntent';
+import { draftClarification } from './src/lib/assistantBatch';
 
 dotenv.config();
 
@@ -271,6 +272,23 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
     return;
   }
 
+  if (mode === 'draft_tasks') {
+    let question: string | undefined;
+    // Clarification envelopes contain the original request plus the user's corrections.
+    // Check the latest answer, not a date the user has already corrected.
+    try {
+      const envelope = JSON.parse(prompt);
+      const answer = Array.isArray(envelope?.clarifications) ? envelope.clarifications.at(-1)?.answer : undefined;
+      question = draftClarification(typeof answer === 'string' ? answer : prompt);
+    } catch {
+      question = draftClarification(prompt);
+    }
+    if (question) {
+      res.json({ question, actions: [] });
+      return;
+    }
+  }
+
   // Rate limit per authenticated user
   const clientKey = `user:${verifiedUser.uid}`;
   const rate = checkRateLimit(clientKey);
@@ -320,7 +338,8 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
           'Classify the request before extracting fields. DayQuest capabilities: ' + JSON.stringify(assistantCapabilities) + '.',
           'For each requested change, return its real entity and operation, even when unsupported. Rescheduling, completing, or changing an existing item is modify; never reinterpret it as create. Populate task only for a newly requested task.',
           'For a task edit or deletion, put the referenced title in target, and its current date in targetDate only if specified. For a rename use title; for a move use dueDate and/or startTime. Do not guess task titles or IDs. For new empty personal lists use title. Shared lists must use entity family. Adding or changing list entries and changing task status are unsupported; use operation other.',
-          'Only one edit, deletion, or list creation can be reviewed at a time, separately from new tasks. If a request mixes these changes, ask the user which to do first.',
+          'Only one edit, deletion, or list creation can be reviewed at a time, separately from new tasks. If a request mixes these changes, set question to ask which to do first and return an empty actions array.',
+          'When the user answers a clarification, prefer their latest correction or selected change and ignore superseded choices. Put any follow-up in question, not message. Use message only for read-only conversation that does not need a follow-up.',
           'For a read-only question or conversation, return an empty actions array and a short message. You have no workspace data in this request; never invent it. If a change is ambiguous between creating and modifying, ask rather than guessing.',
           'Today in the user calendar is ' + todayDate + '. Return one task per occurrence and preserve explicitly requested times.',
           'Use concise action titles, ISO dates, 24-hour times, and explicit family visibility only when requested.',

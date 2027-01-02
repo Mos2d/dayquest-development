@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDefaultPreferences } from '../data/seedData';
-import { assistantPermission, readAssistantProposal, taskFromAssistantDraft, validateAssistantBatch } from './assistantBatch';
+import { assistantPermission, draftClarification, oneChangeQuestion, readAssistantProposal, taskFromAssistantDraft, validateAssistantBatch } from './assistantBatch';
 import { classifyLocalRequest } from './assistantIntent';
 import { parseManagementRequest, readManagementAction, resolveManagementTask } from './assistantManagement';
 
 const today = '2027-01-02';
 const draft = { title: 'Study', visibility: 'private' } as const;
+
+test('preflight preserves impossible dates and mixed actions for clarification', () => {
+  assert.match(draftClarification('Create a task to tune my imaginary piano on 2027-02-30') ?? '', /2027-02-30/);
+  assert.equal(draftClarification('Delete my fictional astronomy quiz and create a task to water the pretend plants'), oneChangeQuestion);
+  assert.equal(draftClarification('Create a task to delete drafts and organize notes on 2028-02-29'), undefined);
+  assert.equal(draftClarification('Only create the task to water the plants.'), undefined);
+  assert.equal(readAssistantProposal({ actions: [], message: 'Which date should I use?' }).question, 'Which date should I use?');
+  assert.equal(readAssistantProposal({ actions: [], message: 'You have no tasks today.' }).question, '');
+  assert.equal(readAssistantProposal({ actions: [
+    { entity: 'task', operation: 'delete', target: 'Quiz' },
+    { entity: 'task', operation: 'create', task: draft },
+  ] }).question, oneChangeQuestion);
+});
 
 test('mock Gemini proposals preserve clarification and unsupported actions separately from drafts', () => {
   const mock = readAssistantProposal({ question: ' Did you mean Wednesday? ', actions: [

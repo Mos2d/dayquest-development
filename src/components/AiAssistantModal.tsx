@@ -124,6 +124,10 @@ export const AiAssistantModal: React.FC<Props> = ({
       unsupported = proposal.unsupported;
       automatic = !pending && !unsupported;
       if (!proposal.drafts.length && !unsupported) {
+        if (!proposal.message && ['create_task', 'unsupported'].includes(classifyLocalRequest(request))) {
+          ask('I couldn’t turn that request into a change yet. Could you confirm the task title and the change you want?');
+          return;
+        }
         setPending(null);
         setPrompt('');
         reply(proposal.message || 'I didn’t find a new task to draft. What would you like to do?');
