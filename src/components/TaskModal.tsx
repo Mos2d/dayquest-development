@@ -22,7 +22,7 @@ interface Props {
   defaultVisibility?: 'private' | 'family';
   aiDraft?: AiTaskDraft | null;
   review?: { position: number; total: number; value?: NewTask; back: () => void; skip: () => void };
-  onSave: (data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>, editingId?: string) => void;
+  onSave: (data: Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>, editingId?: string) => string | void;
   onDelete?: (id: string) => void;
 }
 
@@ -174,7 +174,7 @@ export const TaskModal: React.FC<Props> = ({
       setError('Choose a date and start time. End must be later than start.');
       return;
     }
-    onSave(
+    const saveError = onSave(
       {
         title: trimmed.slice(0, 140),
         notes: notes.trim().slice(0, 1500),
@@ -200,6 +200,10 @@ export const TaskModal: React.FC<Props> = ({
       },
       review ? undefined : editingTask?.id
     );
+    if (saveError) {
+      setError(saveError);
+      return;
+    }
     if (!review) onClose();
   };
 

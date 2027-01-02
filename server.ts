@@ -319,6 +319,8 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
         system_instruction: [
           'Classify the request before extracting fields. DayQuest capabilities: ' + JSON.stringify(assistantCapabilities) + '.',
           'For each requested change, return its real entity and operation, even when unsupported. Rescheduling, completing, or changing an existing item is modify; never reinterpret it as create. Populate task only for a newly requested task.',
+          'For a task edit or deletion, put the referenced title in target, and its current date in targetDate only if specified. For a rename use title; for a move use dueDate and/or startTime. Do not guess task titles or IDs. For new empty personal lists use title. Shared lists must use entity family. Adding or changing list entries and changing task status are unsupported; use operation other.',
+          'Only one edit, deletion, or list creation can be reviewed at a time, separately from new tasks. If a request mixes these changes, ask the user which to do first.',
           'For a read-only question or conversation, return an empty actions array and a short message. You have no workspace data in this request; never invent it. If a change is ambiguous between creating and modifying, ask rather than guessing.',
           'Today in the user calendar is ' + todayDate + '. Return one task per occurrence and preserve explicitly requested times.',
           'Use concise action titles, ISO dates, 24-hour times, and explicit family visibility only when requested.',
@@ -338,6 +340,11 @@ app.post('/api/ai/assist', async (req: Request, res: Response) => {
                   properties: {
                     entity: { type: 'string', enum: [...assistantEntities, 'other'] },
                     operation: { type: 'string', enum: [...assistantOperations, 'other'] },
+                    target: { type: 'string' },
+                    targetDate: { type: 'string' },
+                    title: { type: 'string' },
+                    dueDate: { type: 'string' },
+                    startTime: { type: 'string' },
                     task: {
                       type: 'object',
                       properties: {

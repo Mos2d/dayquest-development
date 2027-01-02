@@ -34,6 +34,8 @@ try {
     await page.goto(origin);
     const nav = page.getByRole('navigation', { name: mobile ? 'Mobile navigation' : 'Main navigation' });
     const activate = locator => mobile ? locator.tap() : locator.click();
+    await nav.waitFor();
+    await page.waitForFunction(dark => document.documentElement.classList.contains('dark') === dark, theme === 'dark');
     assert.equal(await page.locator('html').evaluate(el => el.classList.contains('dark')), theme === 'dark');
 
     for (const name of ['Tasks', 'Calendar', 'Goals', 'Family', 'Today']) {
@@ -199,9 +201,9 @@ try {
       await draftAssistant.getByRole('textbox', { name: 'Ask the assistant' }).fill(text);
       await activate(draftAssistant.getByRole('button', { name: 'Send', exact: true }));
     };
-    for (const prompt of ['Create a grocery list', 'Edit my study task', 'make the groceries task tomorrow be on the day after it instead']) {
+    for (const prompt of ['Create a family grocery list', 'Edit my study task']) {
       await send(prompt);
-      await draftAssistant.getByText(/I can draft new tasks, but I can’t make that change yet/).last().waitFor();
+      await draftAssistant.getByText(/can’t make that change yet/).last().waitFor();
       assert.equal(await page.getByRole('dialog', { name: 'Add task' }).count(), 0);
     }
     await send('What do I have tomorrow?');
@@ -227,6 +229,33 @@ try {
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks
       .filter(task => task.title === 'Study session').map(task => [task.dueDate, task.startTime]).sort());
     assert.deepEqual(saved, ['06', '07', '08'].map(day => ['2027-01-' + day, '17:00']));
+    const openAssistant = () => activate(page.locator('.dq-fab'));
+    await openAssistant();
+    await send('Delete task "Study session"');
+    await draftAssistant.getByText(/More than one private task/).waitFor();
+    await send('Move task "Study session" on 2027-01-06 to 2027-01-10 at 6pm');
+    const edit = page.getByRole('dialog', { name: 'Edit task' });
+    assert.equal(await edit.getByLabel('Date', { exact: true }).inputValue(), '2027-01-10');
+    assert.equal(await edit.getByLabel('Start time').inputValue(), '18:00');
+    await edit.getByLabel('What do you need to do?').fill('Review notes');
+    await activate(edit.getByRole('button', { name: 'Save changes' }));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task =>
+      task.title === 'Review notes' && task.dueDate === '2027-01-10' && task.startTime === '18:00'));
+    await openAssistant();
+    await send('Delete task "Review notes"');
+    const deletion = page.getByRole('dialog', { name: 'Confirm task deletion' });
+    await activate(deletion.getByRole('button', { name: 'Cancel' }));
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task => task.title === 'Review notes')));
+    await openAssistant();
+    await send('Delete task "Review notes"');
+    await activate(deletion.getByRole('button', { name: 'Delete task', exact: true }));
+    await page.waitForFunction(() => !JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task => task.title === 'Review notes'));
+    await openAssistant();
+    await send('Create a new list called "Assistant reading"');
+    const newList = page.getByRole('dialog', { name: 'New list' });
+    assert.equal(await newList.getByLabel('List name').inputValue(), 'Assistant reading');
+    await activate(newList.getByRole('button', { name: 'Create list' }));
+    await page.getByRole('region', { name: 'Personal lists' }).getByRole('button', { name: /^Assistant reading/ }).waitFor();
     await activate(page.locator('.dq-fab'));
     await send('Create a task to read on 2027-02-30; create a task to call Alex tomorrow');
     await draftAssistant.getByText(/What valid date should I use/).waitFor();
@@ -243,7 +272,7 @@ try {
     await activate(nav.getByRole('button', { name: 'Lists & notes', exact: true }));
     await page.getByLabel('New list name').fill('Demo reading list');
     await activate(page.getByRole('button', { name: 'Add list', exact: true }));
-    await activate(page.getByRole('button', { name: /Demo reading list/ }));
+    await activate(page.getByRole('region', { name: 'Personal lists' }).getByRole('button', { name: /^Demo reading list/ }));
     await page.getByLabel('List title').fill('Demo library list');
     await page.getByLabel('New list entry').fill('Read chapter one');
     await activate(page.getByRole('button', { name: 'Add entry', exact: true }));

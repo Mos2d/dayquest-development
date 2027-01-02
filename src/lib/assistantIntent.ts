@@ -1,6 +1,6 @@
 export const assistantCapabilities = {
-  task: ['create'],
-  list: [],
+  task: ['create', 'modify', 'delete'],
+  list: ['create'],
   note: [],
   goal: [],
   habit: [],
@@ -17,7 +17,7 @@ export function canAssistantAct(entity: unknown, operation: unknown): boolean {
 }
 
 export const unsupportedActionReply =
-  'I can draft new tasks, but I can’t make that change yet. Use the relevant DayQuest screen to make it yourself.';
+  'I can’t make that change yet. Use the relevant DayQuest screen to make it yourself.';
 
 export function classifyLocalRequest(text: string): 'create_task' | 'unsupported' | 'task_query' | 'chat' {
   const request = text.trim().replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+|i (?:want|need) (?:you )?to\s+)?(?:please\s+)?/i, '');

@@ -8,16 +8,19 @@ export function readAssistantProposal(raw: unknown) {
   const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const actions = Array.isArray(data.actions) ? data.actions : [];
   const drafts: unknown[] = [];
+  const management: unknown[] = [];
   let hasUnsupported = false;
   for (const action of actions) {
-    if (canAssistantAct(action?.entity, action?.operation)) drafts.push(action.task);
-    else hasUnsupported = true;
+    if (!canAssistantAct(action?.entity, action?.operation)) hasUnsupported = true;
+    else if (action.entity === 'task' && action.operation === 'create') drafts.push(action.task);
+    else management.push(action);
   }
   return {
     question: typeof data.question === 'string' ? data.question.trim().slice(0, 300) : '',
     message: typeof data.message === 'string' ? data.message.trim().slice(0, 600) : '',
     unsupported: hasUnsupported ? unsupportedActionReply : '',
     drafts,
+    management,
   };
 }
 

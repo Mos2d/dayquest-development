@@ -6,6 +6,7 @@ import { auth } from '../lib/firebase';
 import { addDaysIso, getTodayIso } from '../data/seedData';
 import { parseAiTaskDraft } from '../lib/aiTaskDraft';
 import { classifyLocalRequest, unsupportedActionReply } from '../lib/assistantIntent';
+import { parseManagementRequest, readManagementAction, type ManagementRequest } from '../lib/assistantManagement';
 import { readAssistantProposal, validateAssistantBatch } from '../lib/assistantBatch';
 import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
@@ -17,6 +18,7 @@ interface Props {
   preferences: UserPreferences;
   onApplyTasks: (tasks: AiSuggestedTask[]) => string | void;
   onReviewDrafts: (drafts: AiTaskDraft[], automatic: boolean) => string | void;
+  onReviewManagement: (request: ManagementRequest) => string | void;
 }
 
 const SHORTCUTS = [
@@ -36,6 +38,7 @@ export const AiAssistantModal: React.FC<Props> = ({
   preferences,
   onApplyTasks,
   onReviewDrafts,
+  onReviewManagement,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
@@ -103,6 +106,18 @@ export const AiAssistantModal: React.FC<Props> = ({
       const proposal = readAssistantProposal(data);
       if (proposal.question) {
         ask(proposal.question);
+        return;
+      }
+      if (proposal.management.length) {
+        if (proposal.management.length !== 1 || proposal.drafts.length || proposal.unsupported) {
+          reply('Please send edits, deletions, and list creation one at a time, separately from task creation.');
+          return;
+        }
+        const action = readManagementAction(proposal.management[0]);
+        setPending(null);
+        setPrompt('');
+        const error = action ? onReviewManagement(action) : 'I need the exact task title or the name of the new list.';
+        if (error) reply(error);
         return;
       }
       rawDrafts = proposal.drafts;
@@ -185,6 +200,14 @@ export const AiAssistantModal: React.FC<Props> = ({
       setResult(null);
       setReady(null);
       const intent = classifyLocalRequest(text);
+      const management = !pending && !/[;\n]|\band\s+(?:create|add|delete|remove|edit|move|rename)\b/i.test(text)
+        ? parseManagementRequest(text, today) : undefined;
+      if (management) {
+        setPrompt('');
+        const error = onReviewManagement(management);
+        if (error) reply(error);
+        return;
+      }
       if (intent === 'task_query' && !pending && !/[;\n]|\band\b/i.test(text)) {
         const tomorrow = /\btomorrow\b/i.test(text);
         const date = tomorrow ? addDaysIso(1) : today;
@@ -197,10 +220,10 @@ export const AiAssistantModal: React.FC<Props> = ({
         setPrompt('');
         return;
       }
-      if (intent === 'unsupported' && !/[;\n]|\band\b/i.test(text)) {
+      if (intent === 'unsupported' && !auth.currentUser && !/[;\n]|\band\b/i.test(text)) {
         setPending(null);
         setPrompt('');
-        reply(unsupportedActionReply);
+        reply(unsupportedActionReply + ' To edit, move, or delete a private task, include its exact title.');
         return;
       }
       if (intent === 'chat' && !pending && !auth.currentUser && !/[;\n]/.test(text)) {

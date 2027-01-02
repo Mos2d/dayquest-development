@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createDefaultPreferences } from '../data/seedData';
 import { assistantPermission, readAssistantProposal, taskFromAssistantDraft, validateAssistantBatch } from './assistantBatch';
 import { classifyLocalRequest } from './assistantIntent';
+import { parseManagementRequest, readManagementAction, resolveManagementTask } from './assistantManagement';
 
 const today = '2027-01-02';
 const draft = { title: 'Study', visibility: 'private' } as const;
@@ -18,7 +19,27 @@ test('mock Gemini proposals preserve clarification and unsupported actions separ
   assert.equal(mock.question, 'Did you mean Wednesday?');
   assert.match(mock.unsupported, /can’t make that change/);
   assert.deepEqual(mock.drafts, [draft]);
+  assert.equal(mock.management.length, 1);
   assert.ok('question' in validateAssistantBatch(readAssistantProposal(null).drafts, today));
+});
+
+test('management resolves exactly one owned private task and validates the proposed date', () => {
+  const task = { ...taskFromAssistantDraft(draft, today), title: 'Groceries', id: 'one', ownerId: 'demo',
+    dueDate: '2027-01-03', xpAwarded: 0, createdAt: '', updatedAt: '' };
+  const request = parseManagementRequest('make the groceries task tomorrow be on the day after it instead', today);
+  assert.equal(request?.kind, 'modify_task');
+  if (request?.kind !== 'modify_task') throw new Error('Expected reschedule intent');
+  const resolved = resolveManagementTask(request, [task], 'demo', today);
+  assert.equal(resolved.draft?.dueDate, '2027-01-04');
+  assert.equal(resolved.targetTask?.id, 'one');
+  assert.ok(resolveManagementTask(request, [task, { ...task, id: 'two' }], 'demo', today).error);
+  assert.ok(resolveManagementTask(request, [task], 'another-user', today).error);
+  assert.ok(resolveManagementTask(request, [{ ...task, visibility: 'family' }], 'demo', today).error);
+  assert.ok(resolveManagementTask(request, [{ ...task, isPrivateReligious: true }], 'demo', today).error);
+  assert.ok(resolveManagementTask({ ...request, dueDate: '2027-02-30' }, [task], 'demo', today).error);
+  assert.equal(readManagementAction({ entity: 'task', operation: 'delete', id: 'one' }), undefined);
+  assert.equal(parseManagementRequest('Move task Groceries to tomorrow at 25:00', today), undefined);
+  assert.deepEqual(parseManagementRequest('Create a new list called “Books”', today), { kind: 'create_list', title: 'Books' });
 });
 
 test('distinguishes requests to modify existing items, create tasks, and read data', () => {
