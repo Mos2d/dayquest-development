@@ -240,7 +240,18 @@ export const TaskModal: React.FC<Props> = ({
             {error && <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
 
-          <div className="min-w-0">
+          {aiDraft?.dueDates ? (
+            <div>
+              <p className="dq-field-label">Scheduled dates</p>
+              <ul aria-label="Scheduled dates" className="text-sm">
+                {aiDraft.dueDates.map(date => (
+                  <li key={date}>{new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, {
+                    weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+                  })}</li>
+                ))}
+              </ul>
+            </div>
+          ) : <div className="min-w-0">
             <div>
               <label htmlFor="task-date" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Date
@@ -256,10 +267,11 @@ export const TaskModal: React.FC<Props> = ({
             </div>
           </div>
 
+          }
           {!isInbox && <div>
             {scheduleTask && <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Find an opening automatically, or choose Fixed time to enter a start time yourself.</p>}
             <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-              {['Anytime','Find a time','Fixed time'].map(option =>
+              {(aiDraft?.dueDates ? ['Anytime', 'Fixed time'] : ['Anytime', 'Find a time', 'Fixed time']).map(option =>
                 <button key={option} type="button" aria-pressed={mode === option}
                   className="min-h-11 flex-1 rounded-lg text-xs font-semibold aria-pressed:bg-teal-700 aria-pressed:text-white"
                   onClick={()=>{ setMode(option); setLocked(option === 'Fixed time'); setError(''); }}>{option}</button>)}
@@ -545,7 +557,7 @@ export const TaskModal: React.FC<Props> = ({
                 type="submit"
                 className="dq-button-primary min-h-11 rounded-xl px-5 text-sm font-semibold text-white"
               >
-                {editingTask ? 'Save changes' : 'Add task'}
+                {editingTask ? 'Save changes' : aiDraft?.dueDates ? 'Add ' + aiDraft.dueDates.length + ' tasks' : 'Add task'}
               </button>
             </div>
           </div>

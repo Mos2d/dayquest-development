@@ -110,6 +110,8 @@ export default function App() {
   ) => {
     if (editingId) {
       store.updateTask(editingId, data);
+    } else if (aiDraft?.dueDates) {
+      for (const dueDate of aiDraft.dueDates) store.addTask({ ...data, dueDate });
     } else {
       store.addTask(data);
     }
@@ -442,7 +444,7 @@ export default function App() {
         tasks={store.tasks}
         preferences={store.preferences}
         open={taskModalOpen}
-        onClose={() => setTaskModalOpen(false)}
+        onClose={() => { setTaskModalOpen(false); setAiDraft(null); }}
         editingTask={editingTask}
         scheduleTask={scheduleTask}
         categories={store.categories}

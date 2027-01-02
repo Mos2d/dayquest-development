@@ -4,7 +4,7 @@ import { AlertCircle, Check, Compass, Loader2, Send, Sparkles, X } from 'lucide-
 import { formatTimeDisplay } from '../lib/logic';
 import { auth } from '../lib/firebase';
 import { getTodayIso } from '../data/seedData';
-import { parseAiTaskDraft } from '../lib/aiTaskDraft';
+import { isUnsupportedAssistantAction, parseAiTaskDraft } from '../lib/aiTaskDraft';
 import type { AiPlanResponse, AiSuggestedTask, AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
 
 interface Props {
@@ -63,7 +63,12 @@ export const AiAssistantModal: React.FC<Props> = ({
     const text = (customPrompt ?? prompt).trim();
     if (!text) return;
     setConversation((prev) => [...prev, { role: 'user' as const, text }].slice(-6));
-    const draft = parseAiTaskDraft(text, today);
+    if (mode === 'chat' && isUnsupportedAssistantAction(text)) {
+      setResult(null);
+      setError('The assistant only drafts new tasks. Use the relevant DayQuest screen to create lists or change existing items.');
+      return;
+    }
+    const draft = mode === 'chat' ? parseAiTaskDraft(text, today) : null;
     if (draft) {
       setConversation((prev) => [...prev, { role: 'assistant' as const, text: 'I prepared a task draft. Review the fields and confirm it in the task editor.' }].slice(-6));
       onCreateTaskDraft(draft);

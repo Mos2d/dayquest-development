@@ -398,6 +398,7 @@ export interface AiPlanResponse {
 export interface AiTaskDraft {
   title: string;
   dueDate?: string;
+  dueDates?: string[];
   estimatedMinutes?: number;
   startTime?: string;
   endTime?: string;

@@ -39,7 +39,7 @@ try {
     for (const name of ['Tasks', 'Calendar', 'Goals', 'Family', 'Today']) {
       await activate(nav.getByRole('button', { name, exact: true }));
       assert.equal(await nav.getByRole('button', { name, exact: true }).getAttribute('aria-current'), 'page');
-      assert.ok(await page.getByRole('button', { name: 'Open day planner', exact: true }).isVisible());
+      assert.ok(await page.locator('.dq-fab').getAttribute('aria-label') === 'Open AI assistant');
       if (name === 'Tasks') {
         const actions = page.getByRole('button', { name: /^Actions for / }).first();
         await activate(actions);
@@ -150,7 +150,9 @@ try {
     await activate(taskSection.getByRole('button', { name: /Completed \(/ }));
     await taskSection.getByRole('button', { name: 'Mark "Water the demo garden" incomplete' }).waitFor({ state: 'visible' });
 
-    const assistant = page.getByRole('button', { name: mobile ? 'Open AI assistant' : 'Assistant', exact: true });
+    const assistant = mobile
+      ? page.getByRole('banner').getByRole('button', { name: 'Open AI assistant', exact: true })
+      : page.getByRole('button', { name: 'Assistant', exact: true });
     await activate(assistant);
     const dialog = page.getByRole('dialog', { name: 'DayQuest Assistant' });
     assert.ok(await dialog.evaluate(el => el.contains(el.ownerDocument.activeElement)));
@@ -183,13 +185,45 @@ try {
     assert.equal(await timer.getByLabel('Long (m)', { exact: true }).count(), 0);
     await page.keyboard.press('Escape');
     await timer.waitFor({ state: 'hidden' });
-    const plannerTrigger = page.getByRole('button', { name: 'Open day planner', exact: true });
+    const plannerTrigger = page.getByRole('button', { name: 'Plan my day', exact: true });
     await activate(plannerTrigger);
     const planner = page.getByRole('dialog', { name: 'Plan my day' });
     assert.ok(await planner.evaluate(el => el.classList.contains('dq-dialog') && el.open));
     await page.keyboard.press('Escape');
     await planner.waitFor({ state: 'hidden' });
     assert.ok(await plannerTrigger.evaluate(el => el === el.ownerDocument.activeElement));
+    await page.clock.setFixedTime(new Date(2027, 0, 2, 12));
+    await activate(page.locator('.dq-fab'));
+    const draftAssistant = page.getByRole('dialog', { name: 'DayQuest Assistant' });
+    const send = async text => {
+      await draftAssistant.getByRole('textbox', { name: 'Ask the assistant' }).fill(text);
+      await activate(draftAssistant.getByRole('button', { name: 'Ask Gemini' }));
+    };
+    for (const prompt of ['Create a grocery list', 'Edit my study task']) {
+      await send(prompt);
+      assert.match(await draftAssistant.getByRole('alert').innerText(), /only drafts new tasks/);
+    }
+    await send('create a study session at 5pm on wednesday, thursday, and friday');
+    const draftEditor = page.getByRole('dialog', { name: 'Add task' });
+    assert.equal(await draftEditor.getByLabel('What do you need to do?').inputValue(), 'Study session');
+    assert.equal(await draftEditor.getByLabel('Start time').inputValue(), '17:00');
+    assert.match(await draftEditor.getByRole('list', { name: 'Scheduled dates' }).innerText(), /Wednesday.*\nThursday.*\nFriday/);
+    await activate(draftEditor.getByRole('button', { name: 'Add 3 tasks' }));
+    await draftEditor.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.filter(task => task.title === 'Study session').length === 3);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks
+      .filter(task => task.title === 'Study session').map(task => [task.dueDate, task.startTime]).sort());
+    assert.deepEqual(saved, ['06', '07', '08'].map(day => ['2027-01-' + day, '17:00']));
+    await activate(nav.getByRole('button', { name: 'Lists & notes', exact: true }));
+    await page.getByLabel('New list name').fill('Demo reading list');
+    await activate(page.getByRole('button', { name: 'Add list', exact: true }));
+    await activate(page.getByRole('button', { name: /Demo reading list/ }));
+    await page.getByLabel('List title').fill('Demo library list');
+    await page.getByLabel('New list entry').fill('Read chapter one');
+    await activate(page.getByRole('button', { name: 'Add entry', exact: true }));
+    await activate(page.getByRole('checkbox', { name: 'Entry Read chapter one done' }));
+    assert.equal(await page.getByLabel('Status for Read chapter one').inputValue(), 'done');
+    assert.equal(await page.getByLabel('List title').inputValue(), 'Demo library list');
     await context.close();
     console.log(`Browser smoke passed: ${width}px, ${theme}, motion: ${reducedMotion}`);
   }
