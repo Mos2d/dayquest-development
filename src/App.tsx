@@ -394,7 +394,7 @@ export default function App() {
       </button>}
 
       {/* Modals & drawers */}
-      {planning && <DayPlanner tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>}
+      <DayPlanner open={planning} tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>
       <TaskModal
         tasks={store.tasks}
         preferences={store.preferences}

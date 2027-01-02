@@ -65,8 +65,8 @@ export const FamilyView: React.FC<Props> = ({
   const [cDesc, setCDesc] = useState('');
   const [cMode, setCMode] = useState<'cooperative' | 'individual'>('cooperative');
   const [cType, setCType] = useState<FamilyChallenge['type']>('xp_race');
-  const [cTarget, setCTarget] = useState(2000);
-  const [cReward, setCReward] = useState('Family movie & snack night');
+  const [cTarget, setCTarget] = useState('');
+  const [cReward, setCReward] = useState('');
   const [cDeadline, setCDeadline] = useState(addDaysIso(14));
 
   const rankedMembers = useMemo(() => {
@@ -196,8 +196,8 @@ export const FamilyView: React.FC<Props> = ({
 
   const handleCreateChallenge = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cTitle.trim()) return;
-    const target = Math.max(10, Number(cTarget) || 1000);
+    const target = Number(cTarget);
+    if (!cTitle.trim() || !Number.isFinite(target) || target < 10) return;
     onAddChallenge({
       title: cTitle.trim().slice(0, 120),
       description: cDesc.trim().slice(0, 600),
@@ -215,6 +215,8 @@ export const FamilyView: React.FC<Props> = ({
     });
     setCTitle('');
     setCDesc('');
+    setCTarget('');
+    setCReward('');
     setShowChallengeModal(false);
   };
 
@@ -628,24 +630,39 @@ export const FamilyView: React.FC<Props> = ({
               </button>
             </div>
             <form onSubmit={handleCreateChallenge} className="space-y-3">
-              <input required type="text" value={cTitle} onChange={(e) => setCTitle(e.target.value)} placeholder="e.g., Spring Reading Sprint" className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
-              <textarea rows={2} value={cDesc} onChange={(e) => setCDesc(e.target.value)} placeholder="Short description…" className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm" />
+              <label className="dq-field-label">Challenge name
+                <input required data-initial-focus type="text" value={cTitle} onChange={(e) => setCTitle(e.target.value)} placeholder="e.g., Spring Reading Sprint" className="dq-field" />
+              </label>
+              <label className="dq-field-label">Description (optional)
+                <textarea rows={2} value={cDesc} onChange={(e) => setCDesc(e.target.value)} className="dq-field py-2" />
+              </label>
               <div className="grid grid-cols-2 gap-3">
-                <select value={cMode} onChange={(e) => setCMode(e.target.value as 'cooperative' | 'individual')} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
+                <label className="dq-field-label min-w-0">Mode
+                <select value={cMode} onChange={(e) => setCMode(e.target.value as 'cooperative' | 'individual')} className="dq-field">
                   <option value="cooperative">Cooperative</option>
                   <option value="individual">Individual race</option>
                 </select>
-                <select value={cType} onChange={(e) => setCType(e.target.value as FamilyChallenge['type'])} className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm">
+                </label>
+                <label className="dq-field-label min-w-0">Measure
+                <select value={cType} onChange={(e) => setCType(e.target.value as FamilyChallenge['type'])} className="dq-field">
                   <option value="xp_race">Points race</option>
                   <option value="task_count">Task count</option>
                   <option value="focus_minutes">Focus minutes</option>
                 </select>
+                </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input type="number" min={10} value={cTarget} onChange={(e) => setCTarget(Number(e.target.value))} aria-label="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
-                <input type="date" value={cDeadline} onChange={(e) => setCDeadline(e.target.value)} aria-label="Deadline" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
+                <label className="dq-field-label min-w-0">
+                  {cType === 'focus_minutes' ? 'Focus minutes target' : cType === 'task_count' ? 'Tasks target' : 'Points target'}
+                  <input required type="number" min={10} value={cTarget} onChange={(e) => setCTarget(e.target.value)} placeholder={cType === 'xp_race' ? '2000' : cType === 'task_count' ? '20' : '120'} className="dq-field tabular-nums" />
+                </label>
+                <label className="dq-field-label min-w-0">Deadline
+                  <input type="date" value={cDeadline} onChange={(e) => setCDeadline(e.target.value)} className="dq-field" />
+                </label>
               </div>
-              <input type="text" value={cReward} onChange={(e) => setCReward(e.target.value)} placeholder="Final reward (e.g., Movie night)" className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
+              <label className="dq-field-label">Final reward (optional)
+                <input type="text" value={cReward} onChange={(e) => setCReward(e.target.value)} placeholder="e.g., Family movie night" className="dq-field" />
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowChallengeModal(false)} className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-sm">Cancel</button>
                 <button type="submit" className="min-h-[42px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800">Launch</button>

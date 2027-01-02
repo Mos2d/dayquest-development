@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { DialogSheet } from './DialogSheet';
 import { buildRulesBasedPlan, parseTimeToMinutes } from '../lib/logic';
 import { getTodayIso } from '../data/seedData';
 import type { Task, UserPreferences } from '../types/dayquest';
@@ -8,14 +9,14 @@ export function nextMinute() {
   return now.getHours() * 60 + now.getMinutes() + 1;
 }
 
-export function DayPlanner({ tasks, preferences, close, update, save }: {
+export function DayPlanner({ open, tasks, preferences, close, update, save }: {
+  open: boolean;
   tasks: Task[];
   preferences: UserPreferences;
   close: () => void;
   update: (id: string, patch: Partial<Task>) => void;
   save: (patch: Partial<UserPreferences>) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [start, setStart] = useState(preferences.availabilityStart);
   const [end, setEnd] = useState(preferences.availabilityEnd);
   const [gap, setGap] = useState(preferences.planningBreak ?? 10);
@@ -28,15 +29,19 @@ export function DayPlanner({ tasks, preferences, close, update, save }: {
   const plan = buildRulesBasedPlan({ tasks, todayDate: today, availabilityStart: start,
     availabilityEnd: end, breakMinutes: gap, earliest, edits, skipped });
   useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { el.close(); document.body.style.overflow = previous; };
-  }, []);
+    if (!open) return;
+    setStart(preferences.availabilityStart);
+    setEnd(preferences.availabilityEnd);
+    setGap(preferences.planningBreak ?? 10);
+    setRemember(false);
+    edit({});
+    skip(new Set());
+    refresh(nextMinute());
+    setRevised(false);
+  }, [open, preferences.availabilityStart, preferences.availabilityEnd, preferences.planningBreak]);
   const changed = start !== preferences.availabilityStart || end !== preferences.availabilityEnd ||
     gap !== (preferences.planningBreak ?? 10);
-  const field = 'min-w-0 rounded-xl border border-slate-300 bg-transparent p-2 text-sm';
+  const field = 'dq-field';
   function apply() {
     if (today !== getTodayIso() || plan.suggestedTasks.some(t => (parseTimeToMinutes(t.startTime) ?? 0) < nextMinute())) {
       setRevised(true);
@@ -49,11 +54,10 @@ export function DayPlanner({ tasks, preferences, close, update, save }: {
     if (remember && changed) save({ availabilityStart: start, availabilityEnd: end, planningBreak: gap });
     close();
   }
-  return <dialog ref={dialog} onCancel={close} aria-label="Plan my day"
-    className="m-auto max-h-[90dvh] w-[94vw] max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white text-slate-900 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-white">
+  return <DialogSheet open={open} onClose={close} label="Plan my day" className="max-w-lg">
     <header className="flex items-center justify-between p-5">
       <h2 className="text-xl font-bold">Plan my day</h2>
-      <button onClick={close} className="p-2 text-sm">Cancel</button>
+      <button data-initial-focus onClick={close} className="min-h-11 rounded-xl px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
     </header>
     <div className="space-y-4 px-5 pb-4 text-sm">
       <details className="rounded-2xl bg-teal-50 p-3 text-teal-950 dark:bg-teal-950 dark:text-teal-100">
@@ -63,7 +67,7 @@ export function DayPlanner({ tasks, preferences, close, update, save }: {
           <label>Available from<input className={field+' block w-full'} type="time" value={start} onChange={e=>setStart(e.target.value)}/></label>
           <label>Finish by<input className={field+' block w-full'} type="time" value={end} onChange={e=>setEnd(e.target.value)}/></label>
         </div>
-        <label>Breaks <select className={field} value={gap} onChange={e=>setGap(Number(e.target.value))}>
+        <label className="dq-field-label w-fit">Breaks <select className={field} value={gap} onChange={e=>setGap(Number(e.target.value))}>
           {[0,5,10,15,30].map(n=><option key={n} value={n}>{n} min</option>)}
         </select></label>
         {changed && <label className="mt-3 block"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> Remember on this device</label>}
@@ -90,7 +94,7 @@ export function DayPlanner({ tasks, preferences, close, update, save }: {
                 <small className="block">{t.estimatedMinutes || 30} min · {t.priority}{t.dueDate < today && ' · Moves to today'}</small>
               </span>
             </label>
-            {!off && <input type="time" aria-label={'Start '+t.title} className={field}
+            {!off && <input type="time" aria-label={'Start '+t.title} className="dq-field max-w-32"
               value={edits[t.id] ?? slot?.startTime ?? ''} onChange={e=>edit({...edits,[t.id]:e.target.value})}/>}
           </div>
           {slot && <p className="text-right text-xs">Ends {slot.endTime}</p>}
@@ -103,5 +107,5 @@ export function DayPlanner({ tasks, preferences, close, update, save }: {
       <button disabled={!plan.suggestedTasks.length || !!Object.keys(plan.errors).length} onClick={apply}
         className="w-full rounded-xl bg-teal-700 p-3 font-semibold text-white disabled:opacity-50">Schedule {plan.suggestedTasks.length} · No AI needed</button>
     </footer>
-  </dialog>;
+  </DialogSheet>;
 }

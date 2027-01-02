@@ -46,6 +46,23 @@ try {
         assert.ok(await date.locator('..').evaluate(grid => grid.scrollWidth <= grid.clientWidth), `Month grid overflows at ${width}px`);
         await activate(date);
       }
+      if (name === 'Family') {
+        const summary = page.getByText('Manage membership', { exact: true });
+        await activate(summary);
+        const details = summary.locator('..');
+        assert.equal(await details.evaluate(el => el.open), true);
+        assert.equal(await details.evaluate(el => parseFloat(getComputedStyle(el, '::details-content').transitionDuration) > 0.01), reducedMotion === 'no-preference');
+        await activate(summary);
+        assert.equal(await details.evaluate(el => el.open), false);
+        await activate(page.getByRole('button', { name: 'New challenge', exact: true }));
+        const challenge = page.getByRole('dialog', { name: 'New family challenge' });
+        assert.equal(await challenge.getByLabel('Points target').inputValue(), '');
+        assert.equal(await challenge.getByLabel('Final reward (optional)').inputValue(), '');
+        await challenge.getByLabel('Measure').selectOption('task_count');
+        assert.ok(await challenge.getByLabel('Tasks target').isVisible());
+        await page.keyboard.press('Escape');
+        await challenge.waitFor({ state: 'hidden' });
+      }
       assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), `${name} overflows at ${width}px`);
     }
 
@@ -56,7 +73,7 @@ try {
     assert.ok(await title.evaluate(el => el === el.ownerDocument.activeElement));
     assert.equal(await editor.getByLabel('Priority').isVisible(), false);
     await activate(editor.getByText(/Task details/));
-    assert.ok(await editor.getByLabel('Priority').isVisible());
+    await editor.getByLabel('Priority').waitFor({ state: 'visible' });
     await title.fill('Water the demo garden');
     await activate(editor.getByRole('button', { name: 'Add task', exact: true }));
     await editor.waitFor({ state: 'hidden' });
@@ -74,6 +91,14 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.ok(await assistant.evaluate(el => el === el.ownerDocument.activeElement));
+    if (mobile) await activate(nav.getByRole('button', { name: 'Tasks', exact: true }));
+    const plannerTrigger = page.getByRole('button', { name: 'Plan my day', exact: true });
+    await activate(plannerTrigger);
+    const planner = page.getByRole('dialog', { name: 'Plan my day' });
+    assert.ok(await planner.evaluate(el => el.classList.contains('dq-dialog') && el.open));
+    await page.keyboard.press('Escape');
+    await planner.waitFor({ state: 'hidden' });
+    assert.ok(await plannerTrigger.evaluate(el => el === el.ownerDocument.activeElement));
     await context.close();
     console.log(`Browser smoke passed: ${width}px, ${theme}, motion: ${reducedMotion}`);
   }

@@ -234,6 +234,78 @@
 .dq-shell details[open] > summary > svg { rotate: 180deg; }
 .dq-shell :where(summary) { list-style-position: inside; }
 
+/* Keep native disclosure semantics and animate the content, not a guessed max-height. */
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+  .dq-shell details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+  .dq-shell details[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+.dq-fab {
+  transition: background-color 150ms ease, translate 180ms ease, scale 150ms ease, box-shadow 180ms ease;
+  touch-action: manipulation;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dq-fab:hover { translate: 0 -3px; background-color: var(--dq-brand-strong); }
+}
+.dq-fab:active { translate: 0; scale: .92; }
+
+.dq-shell :where(input[type="date"], input[type="time"], select) {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dq-shell input[type="number"] { inline-size: min(100%, 6rem); }
+.dq-shell input[type="date"] { inline-size: min(100%, 13rem); }
+
+/* Opt into the browser's styleable picker where available. Else retain the native picker. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .dq-shell select:not([multiple], [size]),
+  .dq-shell select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  .dq-shell select::picker(select) {
+    margin-block: .35rem;
+    max-block-size: min(18rem, 45dvh);
+    padding: .25rem;
+    border: 1px solid var(--dq-line);
+    border-radius: .875rem;
+    background: var(--dq-surface);
+    color: var(--dq-ink);
+    box-shadow: var(--dq-shadow-float);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 150ms ease, transform 170ms ease,
+      display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .dq-shell select:open::picker(select) { opacity: 1; transform: none; }
+  .dq-shell select::picker-icon { color: var(--dq-muted); transition: rotate 160ms ease; }
+  .dq-shell select:open::picker-icon { rotate: 180deg; }
+  .dq-shell select option {
+    min-block-size: 2.5rem;
+    padding: .45rem .65rem;
+    border-radius: .625rem;
+    font: inherit;
+  }
+  .dq-shell select option:is(:checked, :focus-visible, :hover):not(:disabled) {
+    background: var(--dq-brand-soft);
+    color: var(--dq-ink);
+  }
+  @starting-style {
+    .dq-shell select:open::picker(select) { opacity: 0; transform: translateY(-4px); }
+  }
+}
+
+.reduce-motion details::details-content { transition: none; }
+.reduce-motion select::picker(select) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dq-shell details::details-content { transition: none; }
+  .dq-shell select::picker(select) { transition: none; }
+}
+
 .dq-field-label { display: block; font-size: .875rem; font-weight: 600; color: var(--dq-muted); }
 .dq-field {
   display: block;

@@ -449,9 +449,13 @@ export const GoalsView: React.FC<Props> = ({
               <div className="grid grid-cols-3 gap-2">
                 <input type="number" min={1} value={gTarget} onChange={(e) => setGTarget(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Target amount" placeholder="Target" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums" />
                 <input type="text" value={gUnit} onChange={(e) => setGUnit(e.target.value)} aria-label="Unit" placeholder="Unit (e.g. pages)" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
-                <input type="number" min={0} disabled={gReligious} value={gXp} onChange={(e) => setGXp(Number(e.target.value))} aria-label="Points reward" className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums disabled:opacity-50" />
+                <label className="dq-field-label min-w-0">Points reward
+                  <input type="number" min={0} disabled={gReligious} value={gXp} onChange={(e) => setGXp(Number(e.target.value))} className="dq-field tabular-nums disabled:opacity-50" />
+                </label>
               </div>
-              <input type="date" value={gDeadline} onChange={(e) => setGDeadline(e.target.value)} aria-label="Deadline" className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm" />
+              <label className="dq-field-label">Deadline (optional)
+                <input type="date" value={gDeadline} onChange={(e) => setGDeadline(e.target.value)} className="dq-field" />
+              </label>
               <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <input type="checkbox" checked={gReligious} onChange={(e) => setGReligious(e.target.checked)} className="h-4 w-4 accent-teal-700" />
                 <span>Only me goal (no Points or rankings)</span>
