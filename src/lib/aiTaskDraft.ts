@@ -2,11 +2,14 @@ import type { AiTaskDraft } from '../types/dayquest';
 
 export function parseAiTaskDraft(text: string, today: string, now = new Date()): AiTaskDraft | null {
   const normalized = text.trim().replace(/[?.!]+$/, '');
-  const looksLikeTask = /\b(task|todo|to-do)\b/i.test(normalized) || /^(please\s+)?i\s+want\s+to\b/i.test(normalized) || /^remind\s+me\s+to\b/i.test(normalized);
+  const looksLikeTask = /\b(task|todo|to-do)\b/i.test(normalized)
+    || /^(please\s+)?(?:create|add|make)\s+(?:a\s+)?(?:new\s+)?/i.test(normalized)
+    || /^(please\s+)?i\s+want\s+to\b/i.test(normalized)
+    || /^remind\s+me\s+to\b/i.test(normalized);
   if (!looksLikeTask) return null;
 
   const command = normalized
-    .replace(/^(please\s+)?(?:can you\s+)?(?:create|add|make)\s+(?:a\s+)?(?:new\s+)?(?:personal\s+|shared\s+family\s+)?task\s*(?:for\s+me\s+)?(?:to|about)?\s*/i, '')
+    .replace(/^(please\s+)?(?:can you\s+)?(?:create|add|make)\s+(?:(?:a\s+)?(?:new\s+)?(?:personal\s+|shared\s+family\s+)?task\s*)?(?:for\s+me\s+)?(?:to|about)?\s*/i, '')
     .replace(/^please\s+(?:create|add|make)\s+/i, '')
     .replace(/^i\s+want\s+to\s+/i, '')
     .replace(/^remind\s+me\s+to\s+/i, '');
@@ -23,6 +26,7 @@ export function parseAiTaskDraft(text: string, today: string, now = new Date()):
   const title = command
     .replace(/\s+(?:tomorrow|today|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|for\s+\d+\s*(?:minutes?|mins?)).*$/i, '')
     .replace(/\s+(?:can you|could you)\s+(?:make|create)\s+(?:a\s+)?task.*$/i, '')
+    .replace(/^a\s+/i, '')
     .trim();
   if (title.length < 2) return null;
   const minutes = normalized.match(/(\d+)\s*(?:minutes?|mins?)/i)?.[1];
