@@ -39,6 +39,16 @@ try {
     for (const name of ['Tasks', 'Calendar', 'Goals', 'Family', 'Today']) {
       await activate(nav.getByRole('button', { name, exact: true }));
       assert.equal(await nav.getByRole('button', { name, exact: true }).getAttribute('aria-current'), 'page');
+      assert.ok(await page.getByRole('button', { name: 'Open day planner', exact: true }).isVisible());
+      if (name === 'Tasks') {
+        const actions = page.getByRole('button', { name: /^Actions for / }).first();
+        await activate(actions);
+        const panel = page.locator('[popover]:popover-open');
+        assert.ok(await panel.getByRole('button', { name: 'Duplicate' }).isVisible());
+        assert.ok(await panel.getByRole('button', { name: 'Delete' }).isVisible());
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+      }
       if (name === 'Calendar') {
         await activate(page.getByRole('button', { name: /^month$/i }));
         const date = page.getByRole('button', { name: /, \d+ tasks?$/ }).first();
@@ -74,6 +84,13 @@ try {
     assert.equal(await editor.getByLabel('Priority').isVisible(), false);
     await activate(editor.getByText(/Task details/));
     await editor.getByLabel('Priority').waitFor({ state: 'visible' });
+    const priority = editor.getByLabel('Priority');
+    assert.equal(await priority.evaluate(el => getComputedStyle(el).alignItems), 'center');
+    assert.ok(await editor.evaluate(el => {
+      const minutes = el.querySelector('#task-duration').getBoundingClientRect();
+      const points = el.querySelector('#task-xp').getBoundingClientRect();
+      return Math.abs(minutes.y - points.y) < 2 && minutes.right < points.left;
+    }), 'Minutes and Points share a row');
     await title.fill('Water the demo garden');
     await activate(editor.getByRole('button', { name: 'Add task', exact: true }));
     await editor.waitFor({ state: 'hidden' });
@@ -91,8 +108,7 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.ok(await assistant.evaluate(el => el === el.ownerDocument.activeElement));
-    if (mobile) await activate(nav.getByRole('button', { name: 'Tasks', exact: true }));
-    const plannerTrigger = page.getByRole('button', { name: 'Plan my day', exact: true });
+    const plannerTrigger = page.getByRole('button', { name: 'Open day planner', exact: true });
     await activate(plannerTrigger);
     const planner = page.getByRole('dialog', { name: 'Plan my day' });
     assert.ok(await planner.evaluate(el => el.classList.contains('dq-dialog') && el.open));

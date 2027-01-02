@@ -266,7 +266,7 @@ export default function App() {
         </header>
 
         {/* Scrollable main workspace */}
-        <main className="dq-main flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+        <main className="dq-main flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-36 md:pb-24">
           {store.syncMessage && (
             <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
               {store.syncMessage}
@@ -383,15 +383,15 @@ export default function App() {
         })}
       </nav>
 
-      {/* Persistent assistant entry point, positioned above mobile navigation. */}
-      {activeTab !== 'today' && <button
+      {/* Persistent planner shortcut, above the navigation on mobile. */}
+      <button
         type="button"
-        aria-label="Plan my day"
+        aria-label="Open day planner"
         onClick={() => setPlanning(true)}
-        className="dq-fab md:hidden fixed right-4 bottom-[5.25rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
+        className="dq-fab fixed right-4 bottom-[5.25rem] md:bottom-6 md:right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-white ring-4 ring-white/80 dark:ring-[#0D1117]/80"
       >
         <Sparkles className="h-5 w-5" />
-      </button>}
+      </button>
 
       {/* Modals & drawers */}
       <DayPlanner open={planning} tasks={store.tasks} preferences={store.preferences} close={() => setPlanning(false)} update={store.updateTask} save={store.updatePreferences}/>

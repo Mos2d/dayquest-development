@@ -298,7 +298,7 @@ export const TaskModal: React.FC<Props> = ({
               Task details · {visibility === 'family' ? 'Family' : 'Private'}
               <ChevronDown className="size-4" aria-hidden="true" />
             </summary>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 items-start gap-3">
             <label className="dq-field-label">Priority
               <select className="dq-field" value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
                 <option value="low">Low</option>
@@ -308,7 +308,7 @@ export const TaskModal: React.FC<Props> = ({
               </select>
             </label>
             <div>
-              <label htmlFor="task-category" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label htmlFor="task-category" className="dq-field-label mb-1">
                 Category
               </label>
               <select
@@ -344,7 +344,7 @@ export const TaskModal: React.FC<Props> = ({
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>}
-            <div className="col-span-2 sm:col-span-1">
+            <div>
               <label htmlFor="task-xp" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Points
               </label>

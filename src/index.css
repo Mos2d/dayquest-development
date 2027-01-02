@@ -228,6 +228,62 @@
 .dq-shell input[type="checkbox"] { accent-color: var(--dq-brand); flex-shrink: 0; }
 .dq-shell :where(select) { cursor: pointer; }
 .dq-shell :where(label):has(> input[type="checkbox"]) { min-height: 2.75rem; }
+.dq-shell label:has(> input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  line-height: 1.35;
+}
+
+.dq-task-meta:not(:empty) { margin-top: .2rem; }
+.dq-task-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .75rem;
+  color: white;
+}
+.dq-task-check::before {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--dq-muted);
+  border-radius: .375rem;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.dq-task-check:hover::before { border-color: var(--dq-brand); background: var(--dq-brand-soft); }
+.dq-task-check[data-done="true"]::before { background: var(--dq-brand); border-color: var(--dq-brand); }
+.dq-task-check svg { z-index: 1; }
+.dq-task-actions {
+  margin: auto;
+  min-width: 9rem;
+  padding: .25rem;
+  border: 1px solid var(--dq-line);
+  border-radius: .875rem;
+  background: var(--dq-surface);
+  color: var(--dq-ink);
+  box-shadow: var(--dq-shadow-float);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 150ms ease, transform 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.dq-task-actions:popover-open { opacity: 1; transform: none; }
+@starting-style {
+  .dq-task-actions:popover-open { opacity: 0; transform: translateY(-4px); }
+}
+@supports (position-area: block-end span-inline-start) {
+  .dq-task-actions {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    justify-self: end;
+    margin: .25rem 0;
+  }
+}
 .dq-shell :where(button[role="tab"], button[aria-pressed]) { touch-action: manipulation; }
 .dq-shell [role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px var(--dq-brand); }
 .dq-shell :where(summary svg) { transition: rotate 160ms ease; }
@@ -265,6 +321,15 @@
 
 /* Opt into the browser's styleable picker where available. Else retain the native picker. */
 @supports (appearance: base-select) and selector(select::picker(select)) {
+  .dq-shell select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 2.75rem;
+    text-align: start;
+    white-space: nowrap;
+  }
   .dq-shell select:not([multiple], [size]),
   .dq-shell select:not([multiple], [size])::picker(select) { appearance: base-select; }
   .dq-shell select::picker(select) {
@@ -282,8 +347,16 @@
       display 170ms allow-discrete, overlay 170ms allow-discrete;
   }
   .dq-shell select:open::picker(select) { opacity: 1; transform: none; }
-  .dq-shell select::picker-icon { color: var(--dq-muted); transition: rotate 160ms ease; }
-  .dq-shell select:open::picker-icon { rotate: 180deg; }
+  .dq-shell select::picker-icon {
+    content: "";
+    flex: 0 0 .45rem;
+    height: .45rem;
+    border: solid var(--dq-muted);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    transition: rotate 160ms ease;
+  }
+  .dq-shell select:open::picker-icon { rotate: 225deg; }
   .dq-shell select option {
     min-block-size: 2.5rem;
     padding: .45rem .65rem;

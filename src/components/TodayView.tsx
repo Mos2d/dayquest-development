@@ -148,7 +148,7 @@ export const TodayView: React.FC<Props> = ({
           compact ? 'py-3' : 'py-3.5'
         }`}
       >
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           {reorderable && unscheduledToday.length > 1 && (
             <span draggable title="Drag to reorder" className="cursor-grab py-1 text-slate-400"
               onDragStart={event => {
@@ -163,11 +163,8 @@ export const TodayView: React.FC<Props> = ({
             type="button"
             aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
             onClick={() => onToggleTask(task.id)}
-            className={`dq-icon-button flex shrink-0 items-center justify-center rounded-lg border transition-colors ${
-              done
-                ? 'border-teal-700 bg-teal-700 text-white'
-                : 'border-slate-300 dark:border-slate-600 hover:border-teal-600'
-            }`}
+            className="dq-task-check"
+            data-done={done}
           >
             {done && <Check className="h-3.5 w-3.5" />}
           </button>
@@ -180,7 +177,7 @@ export const TodayView: React.FC<Props> = ({
             <p className={`text-base font-semibold wrap-anywhere leading-snug ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
               {task.title}
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div className="dq-task-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
               {(task.priority === 'urgent' || task.priority === 'high') && <span className="dq-priority">{task.priority} priority</span>}
               {task.startTime ? <span className="tabular-nums">{formatTimeDisplay(task.startTime)}{task.endTime && ` – ${formatTimeDisplay(task.endTime)}`}</span>
                 : !hasProgress && task.estimatedMinutes > 0 && <span>{task.estimatedMinutes} min</span>}

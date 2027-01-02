@@ -4,6 +4,7 @@ import {
   Copy,
   Filter,
   Minus,
+  MoreHorizontal,
   Plus,
   Search,
   Trash2,
@@ -261,18 +262,15 @@ export const TasksView: React.FC<Props> = ({
             return (
               <div
                 key={task.id}
-                className="dq-card dq-card-interactive p-4 space-y-3"
+                className="dq-card px-3 py-2 sm:px-4"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     aria-label={done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
                     onClick={() => onToggleTask(task.id)}
-                    className={`dq-icon-button flex shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                      done
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-slate-300 dark:border-slate-600 hover:border-teal-600'
-                    }`}
+                    className="dq-task-check"
+                    data-done={done}
                   >
                     {done && <Check className="h-3.5 w-3.5" />}
                   </button>
@@ -281,7 +279,7 @@ export const TasksView: React.FC<Props> = ({
                     <p className={`text-base font-semibold leading-snug wrap-anywhere ${done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
                       {task.title}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="dq-task-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {task.isInbox && <span>Inbox</span>}
                       {task.dueDate && <time dateTime={task.dueDate}>{task.dueDate}</time>}
                       {task.startTime && <span>{formatTimeDisplay(task.startTime)}</span>}
@@ -289,22 +287,25 @@ export const TasksView: React.FC<Props> = ({
                     </div>
                   </button>
 
-                </div>
-                <details>
-                  <summary className="dq-field-label min-h-10 cursor-pointer content-center">Task actions</summary>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => onDuplicateTask(task.id)} className="dq-button-secondary inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm">
+                  <button type="button" aria-label={`Actions for "${task.title}"`} popoverTarget={`task-actions-${task.id}`} className="dq-icon-button flex shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                    <MoreHorizontal className="size-5" aria-hidden="true" />
+                  </button>
+                  <div id={`task-actions-${task.id}`} popover="auto" className="dq-task-actions">
+                    <button type="button" onClick={(event) => {
+                      event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+                      onDuplicateTask(task.id);
+                    }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
                       <Copy className="size-4" aria-hidden="true" /> Duplicate
                     </button>
-                    <button type="button" onClick={() => onDeleteTask(task.id)} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/25">
+                    <button type="button" onClick={() => onDeleteTask(task.id)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/25">
                       <Trash2 className="size-4" aria-hidden="true" /> Delete
                     </button>
                   </div>
-                </details>
+                </div>
 
                 {hasProg && (
-                  <div className="pl-9 flex flex-wrap items-center gap-3">
-                    <div className="flex-1 min-w-[120px] h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div className="flex-1 min-w-12 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${pct}%` }} />
                     </div>
                     <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
@@ -333,7 +334,7 @@ export const TasksView: React.FC<Props> = ({
 
                 {task.subtasks.length > 0 && (
                   <details>
-                    <summary className="dq-field-label min-h-10 cursor-pointer content-center">Checklist · {task.subtasks.filter(step => step.done).length}/{task.subtasks.length}</summary>
+                    <summary className="dq-field-label min-h-9 cursor-pointer content-center">Checklist · {task.subtasks.filter(step => step.done).length}/{task.subtasks.length}</summary>
                   <ul className="space-y-1.5">
                     {task.subtasks.map((st) => (
                       <li key={st.id}>
