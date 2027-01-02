@@ -21,6 +21,22 @@ function titleTokens(title: string): string[] {
   });
 }
 
+function matchesTitleWords(needle: string[], title: string): boolean {
+  let position = 0;
+  for (const word of titleTokens(title)) {
+    if (word === needle[position]) position++;
+  }
+  return position === needle.length;
+}
+
+function shiftedEndTime(task: Task, nextStart: string | undefined): string | undefined {
+  if (!nextStart || !task.startTime || !task.endTime) return task.endTime;
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const end = minutes(nextStart) + minutes(task.endTime) - minutes(task.startTime);
+  if (end >= 1440) return '';
+  return [Math.floor(end / 60), end % 60].map(value => String(value).padStart(2, '0')).join(':');
+}
+
 export function parseManagementRequest(text: string, today: string): ManagementRequest | undefined {
   const input = text.trim().replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?/i, '').replace(/[?!]+$/, '');
   const genericList = input.match(/^(?:create|add|make) (?:a )?(?:new )?(?:personal )?(?:(grocery|shopping) )?list$/i);
@@ -35,8 +51,7 @@ export function parseManagementRequest(text: string, today: string): ManagementR
   const edit = input.match(/^(?:edit|modify|update) (?:the )?task(?: (?:called|named))? (.+)$/i)
     ?? input.match(/^(?:edit|modify|update) (?:the )?(.+?) task$/i);
   const rename = input.match(/^rename (?:the )?task (.+?) to (.+)$/i);
-  const move = input.match(/^(?:move|reschedule|postpone) (?:the )?task (.+?) to (.+)$/i)
-    ?? input.match(/^(?:move|reschedule|postpone) (?:the )?(.+?) task to (.+)$/i);
+  const move = input.match(/^(?:move|reschedule|postpone)\s+(?:the\s+)?(?:task\s+)?(.+?)(?:\s+task)?\s+to\s+(.+)$/i);
   const indirect = input.match(/^make (?:the )?(.+?) task tomorrow be on the day after it instead$/i);
   if (indirect) {
     const date = new Date(today + 'T00:00:00Z');
@@ -93,8 +108,7 @@ export function resolveManagementTask(request: Exclude<ManagementRequest, { kind
   if (!matches.length && request.kind === 'modify_task' && !request.title && (request.dueDate || request.startTime)) {
     const tokens = titleTokens(target);
     if (tokens.some(token => token.length >= 4)) {
-      const phrase = ' ' + tokens.join(' ') + ' ';
-      matches = available.filter(task => (' ' + titleTokens(task.title).join(' ') + ' ').includes(phrase));
+      matches = available.filter(task => matchesTitleWords(tokens, task.title));
     }
   }
   if (matches.length !== 1) {
@@ -109,7 +123,7 @@ export function resolveManagementTask(request: Exclude<ManagementRequest, { kind
     title: request.title ?? targetTask.title,
     dueDate: request.dueDate ?? targetTask.dueDate,
     startTime: request.startTime ?? targetTask.startTime,
-    endTime: request.startTime && targetTask.endTime && request.startTime >= targetTask.endTime ? '' : targetTask.endTime,
+    endTime: shiftedEndTime(targetTask, request.startTime),
     isInbox: request.dueDate ? false : targetTask.isInbox,
   };
   const checked = validateAssistantBatch([proposed], today);

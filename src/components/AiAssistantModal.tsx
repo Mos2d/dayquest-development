@@ -200,7 +200,7 @@ export const AiAssistantModal: React.FC<Props> = ({
       setResult(null);
       setReady(null);
       const intent = classifyLocalRequest(text);
-      const management = !pending && !/[;\n]|\band\s+(?:create|add|delete|remove|edit|move|rename)\b/i.test(text)
+      const management = !auth.currentUser && !pending && !/[;\n]|\band\s+(?:create|add|delete|remove|edit|move|rename)\b/i.test(text)
         ? parseManagementRequest(text, today) : undefined;
       if (management) {
         setPrompt('');
@@ -223,7 +223,7 @@ export const AiAssistantModal: React.FC<Props> = ({
       if (intent === 'unsupported' && !auth.currentUser && !/[;\n]|\band\b/i.test(text)) {
         setPending(null);
         setPrompt('');
-        reply(unsupportedActionReply + ' To edit, move, or delete a private task, include its exact title.');
+        reply(unsupportedActionReply + ' Demo mode has limited language support. Try “Move [task title] to tomorrow at 5 PM.”');
         return;
       }
       if (intent === 'chat' && !pending && !auth.currentUser && !/[;\n]/.test(text)) {
@@ -317,7 +317,7 @@ export const AiAssistantModal: React.FC<Props> = ({
               <span>DayQuest Assistant</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Private devotional items and emails are never shared with AI.
+              {auth.currentUser ? 'Private devotional items and emails are never shared with AI.' : 'Demo mode · Limited language support. Gemini is not connected.'}
             </p>
           </div>
           <button

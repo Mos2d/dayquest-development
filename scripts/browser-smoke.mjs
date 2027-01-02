@@ -255,6 +255,12 @@ try {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task =>
       task.id === 'demo_private_grocery_move' && task.dueDate === '2027-01-02' && task.startTime === '06:00'));
     await openAssistant();
+    await send('move the biology exam to today at 5am');
+    assert.equal(await edit.getByLabel('What do you need to do?').inputValue(), 'Biology midterm exam');
+    assert.equal(await edit.getByLabel('Date', { exact: true }).inputValue(), '2027-01-02');
+    assert.equal(await edit.getByLabel('Start time').inputValue(), '05:00');
+    await activate(edit.getByRole('button', { name: 'Cancel', exact: true }));
+    await openAssistant();
     await send('Delete task "Review notes"');
     const deletion = page.getByRole('dialog', { name: 'Confirm task deletion' });
     await activate(deletion.getByRole('button', { name: 'Cancel' }));

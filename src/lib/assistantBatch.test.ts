@@ -67,6 +67,25 @@ test('distinguishes requests to modify existing items, create tasks, and read da
   ]) assert.equal(classifyLocalRequest(text), intent, text);
 });
 
+test('move grammar supports abbreviated titles with intervening words, without guessing between matches', () => {
+  for (const [prompt, title, date, time] of [
+    ['move the biology exam to today at 5am', 'Biology midterm exam', today, '05:00'],
+    ['Reschedule team sync to Monday at 10:30', 'Team project sync', '2027-01-04', '10:30'],
+    ['Could you postpone dental appointment to tomorrow at about 2 pm?', 'Dental follow-up appointment', '2027-01-03', '14:00'],
+  ]) {
+    const source = { ...taskFromAssistantDraft(draft, today), title, id: 'demo_task', ownerId: 'demo',
+      startTime: '09:00', endTime: '10:00', xpAwarded: 0, createdAt: '', updatedAt: '' };
+    const request = parseManagementRequest(prompt, today);
+    if (request?.kind !== 'modify_task') throw new Error('Expected a move: ' + prompt);
+    const result = resolveManagementTask(request, [source], 'demo', today);
+    assert.equal(result.draft?.title, title);
+    assert.equal(result.draft?.dueDate, date);
+    assert.equal(result.draft?.startTime, time);
+    assert.ok(resolveManagementTask(request, [source, { ...source, id: 'another', title: title + ' prep' }], 'demo', today).error);
+    if (time === '05:00') assert.equal(result.draft?.endTime, '06:00');
+  }
+});
+
 test('rejects malformed Gemini drafts without dropping valid siblings', () => {
   for (const invalid of [
     null, { title: ' ' }, { title: 'Study', dueDate: '2027-02-29' },
