@@ -9,6 +9,17 @@ export type ManagementRequest =
 
 const unquote = (value: string) => value.trim().replace(/^["“](.*)["”]$/, '$1').trim();
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const clock = String.raw`\d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?`;
+const relativeTiming = new RegExp('^(?:(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s+at\\s+' + clock + ')?|at\\s+' + clock + ')$', 'i');
+const explicitTiming = new RegExp('^(\\d{4}-\\d{2}-\\d{2})(?:\\s+(at\\s+' + clock + '))?$', 'i');
+
+function titleTokens(title: string): string[] {
+  return (title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(word => {
+    if (word.length > 4 && word.endsWith('ies')) return word.slice(0, -3) + 'y';
+    if (word.length > 4 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+    return word;
+  });
+}
 
 export function parseManagementRequest(text: string, today: string): ManagementRequest | undefined {
   const input = text.trim().replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?/i, '').replace(/[?!]+$/, '');
@@ -42,10 +53,11 @@ export function parseManagementRequest(text: string, today: string): ManagementR
   if (remove) return { kind: 'delete_task', ...reference };
   if (rename) return { kind: 'modify_task', ...reference, title: unquote(rename[2]) };
   if (!move) return { kind: 'modify_task', ...reference };
-  const timing = move[2].trim();
-  const explicit = timing.match(/^(\d{4}-\d{2}-\d{2})(?:\s+(at\s+.+))?$/i);
-  const relative = /^(?:(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+at\s+\d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?)?|at\s+\d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?)$/i;
-  if (!relative.test(timing) && !explicit) return;
+  const timing = move[2].trim()
+    .replace(/\s+(?:early|late)(?=\s+at\b)/i, '')
+    .replace(/\bat\s+(?:like|around|about)\s+(?=\d)/i, 'at ');
+  const explicit = timing.match(explicitTiming);
+  if (!relativeTiming.test(timing) && !explicit) return;
   const timeText = explicit ? explicit[2] ?? '' : timing;
   const parsed = parseAiTaskDraft('Create a task to review ' + timeText, today);
   if (/\bat\b/i.test(timeText) && !parsed?.startTime) return;
@@ -76,11 +88,19 @@ export function resolveManagementTask(request: Exclude<ManagementRequest, { kind
   }
   const available = tasks.filter(task => task.ownerId === owner && task.visibility === 'private' && !task.isPrivateReligious
     && task.status !== 'archived' && (!request.targetDate || task.dueDate === request.targetDate));
-  const matches = available.filter(task => task.title.trim().toLowerCase() === target);
+  let matches = available.filter(task => task.title.trim().toLowerCase() === target);
+  // A shorthand match is only a scheduling suggestion, never a deletion or rename.
+  if (!matches.length && request.kind === 'modify_task' && !request.title && (request.dueDate || request.startTime)) {
+    const tokens = titleTokens(target);
+    if (tokens.some(token => token.length >= 4)) {
+      const phrase = ' ' + tokens.join(' ') + ' ';
+      matches = available.filter(task => (' ' + titleTokens(task.title).join(' ') + ' ').includes(phrase));
+    }
+  }
   if (matches.length !== 1) {
     const dates = [...new Set(matches.map(task => task.dueDate).filter(Boolean))].slice(0, 5);
     const hint = dates.length > 1 ? ' Include the current date (' + dates.join(', ') + ') after the task title.' : '';
-    return { error: matches.length ? 'More than one private task has that title.' + hint
+    return { error: matches.length ? 'More than one private task matches. Use the exact title.' + hint
       : 'I couldn’t find a matching private task. Use its exact title, or open it from Tasks.' } as const;
   }
   const targetTask = matches[0];

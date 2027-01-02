@@ -39,6 +39,16 @@ test('management resolves exactly one owned private task and validates the propo
   assert.ok(resolveManagementTask({ ...request, dueDate: '2027-02-30' }, [task], 'demo', today).error);
   assert.equal(readManagementAction({ entity: 'task', operation: 'delete', id: 'one' }), undefined);
   assert.equal(parseManagementRequest('Move task Groceries to tomorrow at 25:00', today), undefined);
+  const casualMove = parseManagementRequest('move the grocery task to today early at like 6am', today);
+  if (casualMove?.kind !== 'modify_task') throw new Error('Expected a move');
+  const groceries = { ...task, title: 'Buy groceries' };
+  const casualResult = resolveManagementTask(casualMove, [groceries], 'demo', today);
+  assert.equal(casualResult.draft?.title, 'Buy groceries');
+  assert.equal(casualResult.draft?.dueDate, today);
+  assert.equal(casualResult.draft?.startTime, '06:00');
+  assert.ok(resolveManagementTask(casualMove, [groceries, { ...groceries, id: 'two', title: 'Put groceries away' }], 'demo', today).error);
+  assert.ok(resolveManagementTask({ kind: 'delete_task', target: 'grocery' }, [groceries], 'demo', today).error);
+  assert.equal(parseManagementRequest('Move task Groceries to 2027-01-03 at 6am or 7am', today), undefined);
   assert.deepEqual(parseManagementRequest('Create a new list called “Books”', today), { kind: 'create_list', title: 'Books' });
 });
 

@@ -4,6 +4,11 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const fixture = JSON.parse(await readFile('launch-assets/demo-data.json', 'utf8'));
+fixture.tasks.push({
+  ...fixture.tasks.find(task => task.id === 'lt_groceries'),
+  id: 'demo_private_grocery_move', title: 'Buy groceries', visibility: 'private',
+  dueDate: '2027-01-03', startTime: '', endTime: '', recurrence: 'none', subtasks: [],
+});
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const address = server.httpServer.address();
 const origin = `http://127.0.0.1:${address.port}`;
@@ -232,7 +237,7 @@ try {
     const openAssistant = () => activate(page.locator('.dq-fab'));
     await openAssistant();
     await send('Delete task "Study session"');
-    await draftAssistant.getByText(/More than one private task/).waitFor();
+    await draftAssistant.getByText(/More than one private task matches/).waitFor();
     await send('Move task "Study session" on 2027-01-06 to 2027-01-10 at 6pm');
     const edit = page.getByRole('dialog', { name: 'Edit task' });
     assert.equal(await edit.getByLabel('Date', { exact: true }).inputValue(), '2027-01-10');
@@ -241,6 +246,14 @@ try {
     await activate(edit.getByRole('button', { name: 'Save changes' }));
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task =>
       task.title === 'Review notes' && task.dueDate === '2027-01-10' && task.startTime === '18:00'));
+    await openAssistant();
+    await send('move the grocery task to today early at like 6am');
+    assert.equal(await edit.getByLabel('What do you need to do?').inputValue(), 'Buy groceries');
+    assert.equal(await edit.getByLabel('Date', { exact: true }).inputValue(), '2027-01-02');
+    assert.equal(await edit.getByLabel('Start time').inputValue(), '06:00');
+    await activate(edit.getByRole('button', { name: 'Save changes' }));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('dayquest_state_v1')).tasks.some(task =>
+      task.id === 'demo_private_grocery_move' && task.dueDate === '2027-01-02' && task.startTime === '06:00'));
     await openAssistant();
     await send('Delete task "Review notes"');
     const deletion = page.getByRole('dialog', { name: 'Confirm task deletion' });
