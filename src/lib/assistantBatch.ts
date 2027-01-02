@@ -1,5 +1,5 @@
 import type { AiTaskDraft, Task, UserPreferences } from '../types/dayquest';
-import { canAssistantAct, unsupportedActionReply } from './assistantIntent';
+import { canAssistantAct, unsupportedActionReply } from './assistantIntent.ts';
 
 export type NewTask = Omit<Task, 'id' | 'ownerId' | 'xpAwarded' | 'createdAt' | 'updatedAt'>;
 export const MAX_ASSISTANT_TASKS = 10;

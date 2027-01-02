@@ -5,8 +5,8 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
-import { assistantCapabilities, assistantEntities, assistantOperations } from './src/lib/assistantIntent';
-import { draftClarification } from './src/lib/assistantBatch';
+import { assistantCapabilities, assistantEntities, assistantOperations } from './src/lib/assistantIntent.ts';
+import { draftClarification } from './src/lib/assistantBatch.ts';
 
 dotenv.config();
 
