@@ -97,8 +97,8 @@ export const TaskModal: React.FC<Props> = ({
       setCategoryId('personal');
       setPriority('medium');
       setDueDate(aiDraft?.dueDate ?? defaultDate ?? getTodayIso());
-      setStartTime('');
-      setEndTime('');
+      setStartTime(aiDraft?.startTime || '');
+      setEndTime(aiDraft?.endTime || '');
       setEstimatedMinutes(aiDraft?.estimatedMinutes ?? 30);
       setXpValue(30);
       setXpTouched(false);
@@ -117,7 +117,7 @@ export const TaskModal: React.FC<Props> = ({
       setSubtasks([]);
     }
     setNewSubtask('');
-    setMode(editingTask?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
+    setMode(editingTask?.startTime || aiDraft?.startTime ? 'Fixed time' : scheduleTask ? 'Find a time' : 'Anytime');
     setError('');
   }, [aiDraft, defaultDate, defaultVisibility, editingTask, open, scheduleTask]);
 

@@ -399,5 +399,7 @@ export interface AiTaskDraft {
   title: string;
   dueDate?: string;
   estimatedMinutes?: number;
+  startTime?: string;
+  endTime?: string;
   visibility?: 'private' | 'family';
 }

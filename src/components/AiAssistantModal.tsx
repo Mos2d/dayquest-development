@@ -60,11 +60,22 @@ export const AiAssistantModal: React.FC<Props> = ({
 
   const parseTaskDraft = (text: string): AiTaskDraft | null => {
     const normalized = text.trim();
-    const title = normalized.replace(/^(create|add|make)\s+(a\s+)?(personal\s+|shared\s+family\s+)?task\s+(to\s+)?/i, '').replace(/\s+(tomorrow|today|for\s+\d+\s+minutes?).*$/i, '').trim();
+    const command = normalized.replace(/^(please\s+)?(create|add|make)\s+(a\s+|a\s+new\s+)?(personal\s+|shared\s+family\s+)?task\s*(to\s+|about\s+)?/i, '');
+    const title = command.replace(/\s+(tomorrow|today|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|for\s+\d+\s+minutes?).*$/i, '').trim();
     if (!/\b(task|todo|to)\b/i.test(normalized) || title.length < 2) return null;
     const minutes = normalized.match(/(\d+)\s*(?:minutes?|mins?)/i)?.[1];
     const dueDate = /tomorrow/i.test(normalized) ? new Date(Date.now() + 86400000).toISOString().slice(0, 10) : /today/i.test(normalized) ? today : undefined;
-    return { title: title.slice(0, 140), dueDate, estimatedMinutes: minutes ? Number(minutes) : 30, visibility: /family|shared/i.test(normalized) ? 'family' : 'private' };
+    const timeMatch = normalized.match(/(?:at\s+)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+    let startTime: string | undefined;
+    if (timeMatch) {
+      let hour = Number(timeMatch[1]);
+      const minute = Number(timeMatch[2] || 0);
+      const meridiem = timeMatch[3]?.toLowerCase();
+      if (meridiem === 'pm' && hour < 12) hour += 12;
+      if (meridiem === 'am' && hour === 12) hour = 0;
+      startTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    }
+    return { title: title.slice(0, 140), dueDate, estimatedMinutes: minutes ? Number(minutes) : 30, startTime, visibility: /family|shared/i.test(normalized) ? 'family' : 'private' };
   };
 
   const handleAsk = async (mode: string, customPrompt?: string) => {
