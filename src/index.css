@@ -98,6 +98,25 @@
 
   .dq-main { max-width: 76rem; }
 
+  /* Keep the desktop rail and top bar in the viewport while the workspace scrolls. */
+  @media (min-width: 768px) {
+    .dq-shell {
+      block-size: 100dvh;
+      overflow: hidden;
+    }
+
+    .dq-shell > :where(.flex-1) {
+      min-block-size: 0;
+    }
+
+    .dq-shell .dq-main {
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+  }
+
   .dq-card {
     border: 1px solid var(--dq-line);
     border-radius: var(--dq-radius-card);
